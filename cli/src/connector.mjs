@@ -300,6 +300,17 @@ function createOriginBridge(originUrl, keepPath, sendFrame) {
     tunnelToken = token
   }
 
+  // The origin's address with the request's path and query. The path comes from
+  // whoever holds the public URL, so it must never pick the host:
+  // `new URL("//192.168.1.1/admin", origin)` resolves to 192.168.1.1 (and "/\\host"
+  // does the same), which would let anyone with the link reach any machine this
+  // one can reach. Parsing it under a fixed dummy host keeps "//x" as a path.
+  const origin = new URL(originUrl)
+  function originTarget(path) {
+    const p = new URL(`http://origin${path.startsWith("/") ? "" : "/"}${path}`)
+    return { protocol: origin.protocol, hostname: origin.hostname, port: origin.port, host: origin.host, pathname: p.pathname, search: p.search }
+  }
+
   // keepPath re-adds the "/t/<token>" prefix the relay strips off a path-based
   // request. Host-based requests (<token>.tunnel.../) never carried that prefix,
   // and the relay serves both forms for the same tunnel — so this has to be decided
@@ -333,7 +344,7 @@ function createOriginBridge(originUrl, keepPath, sendFrame) {
   // ── HTTP request handler ─────────────────────────────────────
 
   function handleHttp(msg) {
-    const target = new URL(prefixFor(msg.headers) + msg.path, originUrl)
+    const target = originTarget(prefixFor(msg.headers) + msg.path)
     const lib = target.protocol === "https:" ? https : http
     const headers = { ...msg.headers }
     // Don't forward our own host header — set the local origin's host.
@@ -393,7 +404,7 @@ function createOriginBridge(originUrl, keepPath, sendFrame) {
 
   function handleUpgrade(msg) {
     const wsScheme = originUrl.startsWith("https:") ? "wss:" : "ws:"
-    const target = new URL(prefixFor(msg.headers) + msg.path, originUrl)
+    const target = originTarget(prefixFor(msg.headers) + msg.path)
     const targetUrl = `${wsScheme}//${target.host}${target.pathname}${target.search}`
 
     // Forward the requested subprotocols (e.g. Vite's HMR client sends

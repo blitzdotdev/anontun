@@ -91,6 +91,15 @@ origin.on("upgrade", (req, socket, head) => {
 })
 await new Promise((r) => origin.listen(originPort, "127.0.0.1", r))
 
+// ── another local server the tunnel must never reach ───────────
+// A public path like /t/<token>//127.0.0.1:<port>/ must stay a path on the
+// origin, not become a request to some other host the CLI's machine can reach.
+let otherHostHits = 0
+const otherPort = await freePort()
+const otherHost = http.createServer((req, res) => { otherHostHits++; res.end("other host") })
+otherHost.on("upgrade", (req, socket) => { otherHostHits++; socket.destroy() })
+await new Promise((r) => otherHost.listen(otherPort, "127.0.0.1", r))
+
 // ── relay: wrangler dev unless RELAY is given ──────────────────
 let relay = process.env.RELAY?.replace(/\/+$/, "")
 let wrangler = null
@@ -204,6 +213,11 @@ function wsEcho(url, { headers = {}, protocol } = {}) {
   })
 }
 async function httpSuite(label, base, opts = {}) {
+  const hitsBefore = otherHostHits
+  const rs = await request(`${base}/127.0.0.1:${otherPort}/x`)
+  const rb = await request(`${base}\\127.0.0.1:${otherPort}/x`)
+  const ws = await wsEcho(`${base.replace(/^http/, "ws")}/127.0.0.1:${otherPort}/ws`)
+  check(`${label} path cannot pick another host`, otherHostHits === hitsBefore && rs.body.toString() !== "other host" && rb.body.toString() !== "other host" && !ws.open, `other host got ${otherHostHits - hitsBefore} requests; ${rs.status} ${rb.status}`)
   const r1 = await request(`${base}hello?x=1&y=two`)
   check(`${label} GET + query`, r1.status === 200 && r1.body.toString() === "hi ?x=1&y=two", `${r1.status} ${r1.body.toString().slice(0, 40)}`)
   check(`${label} response header passthrough`, r1.headers["x-origin"] === "yes")
@@ -344,6 +358,6 @@ if (!process.env.RELAY && relayUrl.protocol === "http:") {
 
 // ── summary ────────────────────────────────────────────────────
 console.log(`\n${results.length - failed}/${results.length} checks passed${failed ? `, ${failed} FAILED` : ""}`)
-origin.close(); wss.close(); fakeProxy?.close(); tcpProxy?.close()
+origin.close(); otherHost.close(); wss.close(); fakeProxy?.close(); tcpProxy?.close()
 wrangler?.kill("SIGTERM")
 process.exit(failed ? 1 : 0)
