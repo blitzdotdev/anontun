@@ -34,6 +34,24 @@ Note the URL it prints (e.g. `https://anontun.YOURNAME.workers.dev`). Set it as 
 export ANONTUN_RELAY=https://anontun.YOURNAME.workers.dev
 ```
 
+### A link only you know
+
+As it is, anyone who has the relay's address can open tunnels on your account, and the address is in
+every tunnel URL you share. Give the relay a secret, and only the link with the secret in it opens tunnels:
+
+```bash
+openssl rand -hex 24                       # letters and digits only
+npx wrangler secret put RELAY_SECRET       # paste it
+export ANONTUN_RELAY=https://anontun.YOURNAME.workers.dev/<the secret>
+```
+
+Everything but the tunnels themselves is then a 404 without it. Tunnel URLs never show it, and the CLI
+needs nothing new. Keep it where you keep API keys: in the environment settings of your agents, not in a
+repo. If it leaks, set another one; who has the old link can open nothing new, and a tunnel that is up
+runs on until its connection drops. The tunnels stay public: anyone with a tunnel's URL reaches the port behind it.
+
+### Host-based URLs
+
 Optional, on a custom domain: set `TUNNEL_HOST = "tunnel.example.com"` in `[vars]`, add a
 proxied wildcard DNS record `*.tunnel` → the relay, a Worker route `*.tunnel.example.com/*`, and
 a certificate that covers the second-level wildcard. Universal SSL covers only `*.example.com`,
@@ -48,7 +66,7 @@ path passed through untouched, which is what single-page apps need.
 ```bash
 npm install
 npm test                                   # boots wrangler dev + an origin + the CLI, ~90 s
-RELAY=https://your-relay npm test          # same suite against a deployed relay
+RELAY=https://your-relay npm test          # same suite against a deployed relay (with its secret, if it has one)
 ```
 
 ## Use the CLI
@@ -68,7 +86,7 @@ That URL is now reachable by anyone, anywhere. Send it to an AI chat, a webhook 
 
 ## What works
 
-- All HTTP methods, request + response headers passed through
+- All HTTP methods, request + response headers passed through (each cookie as its own `Set-Cookie`)
 - Request/response bodies up to 10 MB (v0 cap)
 - WebSocket upgrades end-to-end (the bit that breaks on `*.trycloudflare.com`), including the
   requested subprotocol (`Sec-WebSocket-Protocol`, e.g. Vite's `vite-hmr`)
@@ -126,7 +144,7 @@ the Worker, and only the connector leg is HTTP.
   unless their base path is set to it (`npx anontun --keep-path` forwards the prefix unstripped).
   Both URL forms reach the same tunnel, so `--keep-path` decides per request, from the public
   `Host` header: a path-based request gets the prefix back, a host-based one does not.
-- Authentication / private tunnels
+- Private tunnels: whoever has a tunnel's URL can use it (opening tunnels can be kept to yourself, see "A link only you know")
 - Per-IP rate limiting
 - TCP/UDP forwarding (HTTP+WS only)
 

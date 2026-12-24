@@ -10,6 +10,8 @@ The relay deliberately has no auth — that's the point. But it means anyone who
 
 Currently the only backpressure is CF's own subrequest quotas, which only kick in late.
 
+`RELAY_SECRET` (README, "A link only you know") closes this for a relay that is only yours. What follows is for one left open.
+
 ## What to do
 
 Add a per-IP token bucket on `/_connect`:

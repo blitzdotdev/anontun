@@ -3,6 +3,11 @@ main = "src/worker.ts"
 compatibility_date = "2025-05-01"
 compatibility_flags = ["nodejs_compat"]
 
+# Off on purpose, and no Logpush either: request URLs carry the relay's secret
+# link and the secret a CLI reconnects with.
+[observability]
+enabled = false
+
 [[durable_objects.bindings]]
 name = "TUNNEL"
 class_name = "TunnelDO"

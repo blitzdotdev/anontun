@@ -374,15 +374,11 @@ function createOriginBridge(originUrl, keepPath, sendFrame) {
       res.on("data", (c) => chunks.push(c))
       res.on("end", () => {
         const respBody = Buffer.concat(chunks)
-        const respHeaders = {}
-        for (const [k, v] of Object.entries(res.headers)) {
-          respHeaders[k] = Array.isArray(v) ? v.join(", ") : String(v ?? "")
-        }
         sendFrame({
           type: "res_open",
           id: msg.id,
           status: res.statusCode ?? 502,
-          headers: respHeaders,
+          headers: responseHeaders(res.headers),
           body_b64: respBody.toString("base64"),
         })
       })
@@ -492,6 +488,18 @@ function printRegistered(url, originUrl, transport) {
   console.log(`\n  ${url}\n`)
   console.log(`  → ${originUrl}  (${transport})\n`)
   console.log(`  (Ctrl-C to stop)\n`)
+}
+
+// Node gives a repeated header as an array. Set-Cookie must stay one header per
+// cookie: joined with ", " a browser reads only the first one. Other repeated
+// headers are joined, as HTTP allows.
+function responseHeaders(headers) {
+  const out = {}
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === "set-cookie") out[k] = [].concat(v).map(String)
+    else out[k] = Array.isArray(v) ? v.join(", ") : String(v ?? "")
+  }
+  return out
 }
 
 function stripHopByHop(headers) {

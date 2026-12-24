@@ -17,6 +17,10 @@ export interface Env {
   // DNS record + Worker route for *.<TUNNEL_HOST>. Path form /t/<token>/ on
   // the bare host keeps working either way.
   TUNNEL_HOST?: string
+  // Optional. When set (a long random string of letters and digits), tunnels can
+  // only be opened through https://<relay>/<RELAY_SECRET>/, which is then what
+  // ANONTUN_RELAY holds. The tunnels themselves stay public.
+  RELAY_SECRET?: string
 }
 
 // Connector → relay
@@ -46,7 +50,8 @@ export interface ResOpenFrame {
   type: "res_open"
   id: string
   status: number
-  headers: Record<string, string>
+  // Set-Cookie is an array, one value per cookie; older connectors send one joined string.
+  headers: Record<string, string | string[]>
   body_b64?: string  // for non-upgrade responses; full body
 }
 

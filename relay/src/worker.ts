@@ -13,6 +13,10 @@
 //   *    /t/<token>/<rest>           → proxied to the DO holding that token
 //   *    <token>.<TUNNEL_HOST>/<rest> → same, host-based (when TUNNEL_HOST is set)
 //
+// With RELAY_SECRET set, everything except the last two lives under
+// /<RELAY_SECRET>/ and is a 404 anywhere else: only who has that link can open a
+// tunnel. Public tunnel URLs are built from the host alone, so they never show it.
+//
 // Connector flow (ws):
 //   1. CLI dials wss://anontun.example.com/_connect
 //   2. Worker generates a fresh token, idFromName(token), forwards the upgrade
@@ -34,7 +38,7 @@
 //   2. Worker parses token, idFromName(token), forwards to that DO.
 //   3. DO's onRequest proxies through the connector.
 
-import { TunnelDO } from "./tunnel-do"
+import { TunnelDO, timingSafeEqual } from "./tunnel-do"
 import { generateToken, canonicalToken } from "./tokens"
 import type { Env } from "./types"
 
@@ -43,7 +47,7 @@ export { TunnelDO }
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {
     const url = new URL(req.url)
-    const pathname = url.pathname
+    let pathname = url.pathname
     const base = `${url.protocol}//${url.host}`
     const tunnelHost = (env.TUNNEL_HOST ?? "").toLowerCase().replace(/^\.+|\.+$/g, "")
     const publicUrl = (token: string) => tunnelHost ? `https://${token}.${tunnelHost}/` : `${base}/t/${token}/`
@@ -57,6 +61,13 @@ export default {
       const id = env.TUNNEL.idFromName(token)
       const fwd = new Request(`${base}/t/${token}${pathname}${url.search}`, req)
       return env.TUNNEL.get(id).fetch(fwd)
+    }
+
+    if (env.RELAY_SECRET && !pathname.startsWith("/t/")) {
+      const first = pathname.split("/")[1] ?? ""
+      if (!timingSafeEqual(first, env.RELAY_SECRET)) return jsonError("not_found", "no route", 404)
+      // From here on, and in the DO, the path is as on a relay without a secret.
+      pathname = url.pathname = pathname.slice(first.length + 1) || "/"
     }
 
     if (pathname === "/" || pathname === "") {
@@ -86,7 +97,7 @@ export default {
         token = generateToken()
       }
       const id = env.TUNNEL.idFromName(token)
-      const fwd = new Request(req.url, req)
+      const fwd = new Request(url, req)
       fwd.headers.set("x-anontun-token", token)
       fwd.headers.set("x-anontun-base", base)
       fwd.headers.set("x-anontun-url", publicUrl(token))
@@ -109,7 +120,7 @@ export default {
         token = generateToken()
       }
       const id = env.TUNNEL.idFromName(token)
-      const fwd = new Request(req.url, { method: "GET", headers: req.headers, signal: req.signal })
+      const fwd = new Request(url, { method: "GET", headers: req.headers, signal: req.signal })
       fwd.headers.set("x-anontun-token", token)
       fwd.headers.set("x-anontun-base", base)
       fwd.headers.set("x-anontun-url", publicUrl(token))
@@ -123,7 +134,7 @@ export default {
       const token = canonicalToken(r[1]!)
       if (!token) return jsonError("not_found", "bad token format", 404)
       const id = env.TUNNEL.idFromName(token)
-      return env.TUNNEL.get(id).fetch(req)
+      return env.TUNNEL.get(id).fetch(new Request(url, req))
     }
 
     const m = pathname.match(/^\/t\/([^/]+)(?:\/|$)/)
