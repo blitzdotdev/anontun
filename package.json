@@ -10,6 +10,7 @@
     "cli"
   ],
   "scripts": {
-    "test": "node test/e2e.mjs"
+    "build": "node scripts/build-relay.mjs",
+    "test": "npm run build && node test/deploy.mjs && node test/e2e.mjs"
   }
 }

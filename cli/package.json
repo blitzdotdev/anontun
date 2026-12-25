@@ -1,6 +1,6 @@
 {
   "name": "anontun",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Expose localhost through your own anontun relay on Cloudflare: HTTP and WebSockets, through HTTPS-only proxies.",
   "license": "Apache-2.0",
   "type": "module",
@@ -10,11 +10,13 @@
   "main": "./src/connector.mjs",
   "files": [
     "src",
+    "relay",
     "README.md",
     "LICENSE"
   ],
   "scripts": {
-    "start": "node src/cli.mjs"
+    "start": "node src/cli.mjs",
+    "prepack": "node ../scripts/build-relay.mjs"
   },
   "dependencies": {
     "ws": "^8.20.0"

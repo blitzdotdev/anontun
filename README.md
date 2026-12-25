@@ -17,38 +17,33 @@ Website: [anontun.aisocket.dev](https://anontun.aisocket.dev) (source in `site/`
 
 Cloudflare's free quick-tunnels (`*.trycloudflare.com`) are flaky for WebSocket and have aggressive limits. Named tunnels work but require `cloudflared login` + a CF account on every machine that wants to expose a service.
 
-`anontun` flips this: **you** host the tunnel relay (one `wrangler deploy` against your own CF account). After that, anyone — including AI agents you spawn — can run `npx anontun <port>` against your relay URL and get a working public link, no auth.
+`anontun` flips this: **you** host the tunnel relay (`npx anontun deploy`, once, on your own Cloudflare account). After that, anyone you give its link to — including AI agents you spawn — runs `npx anontun <port>` and gets a working public URL, with no account and no sign-in.
 
 ## Deploy the relay
 
-```bash
-cd relay
-npm install
-npx wrangler login          # one time
-npx wrangler deploy
-```
-
-Note the URL it prints (e.g. `https://anontun.YOURNAME.workers.dev`). Set it as the default for your CLI:
+Once, on your own Cloudflare account (a free one will do; needs Node 22.19 or newer):
 
 ```bash
-export ANONTUN_RELAY=https://anontun.YOURNAME.workers.dev
+npx anontun deploy
 ```
 
-### A link only you know
-
-As it is, anyone who has the relay's address can open tunnels on your account, and the address is in
-every tunnel URL you share. Give the relay a secret, and only the link with the secret in it opens tunnels:
+It signs you in, puts the relay on your account, and remembers its link, so on this computer `npx anontun 3000` now works.
+It prints the link too, for anywhere else: another computer, a CI job, your agents' environment settings.
 
 ```bash
-openssl rand -hex 24                       # letters and digits only
-npx wrangler secret put RELAY_SECRET       # paste it
-export ANONTUN_RELAY=https://anontun.YOURNAME.workers.dev/<the secret>
+export ANONTUN_RELAY=https://anontun.YOURNAME.workers.dev/<secret>
 ```
 
-Everything but the tunnels themselves is then a 404 without it. Tunnel URLs never show it, and the CLI
-needs nothing new. Keep it where you keep API keys: in the environment settings of your agents, not in a
-repo. If it leaks, set another one; who has the old link can open nothing new, and a tunnel that is up
-runs on until its connection drops. The tunnels stay public: anyone with a tunnel's URL reaches the port behind it.
+**The link is a secret**: who has it can open tunnels on your account. Keep it like a password, not in a repo. Tunnel URLs
+never show it, and without it everything but the tunnels themselves is a 404. The tunnels are public: anyone with a tunnel's URL
+reaches the port behind it.
+
+- `npx anontun@latest deploy` again brings the relay up to the latest version; the link stays.
+- `npx anontun deploy --new-link` makes a new one, if the old one leaked: it opens nothing any more.
+- `--name <name>` for a second relay. Several Cloudflare accounts: it asks which (or set `CLOUDFLARE_ACCOUNT_ID`).
+
+From this repo instead: `npm install && npm run build && node cli/src/cli.mjs deploy`. A relay without a secret, open to anyone who has its
+address, is `npx wrangler deploy` in `relay/` (the secret is the Worker's `RELAY_SECRET`).
 
 ### Host-based URLs
 
@@ -71,7 +66,7 @@ RELAY=https://your-relay npm test          # same suite against a deployed relay
 
 ## Use the CLI
 
-The CLI needs your relay's address, from `ANONTUN_RELAY` (set it once, as above) or `--relay <url>`; without one it says how to deploy a relay and exits.
+The CLI takes your relay's link from `--relay`, else `ANONTUN_RELAY`, else what `anontun deploy` kept on this computer; without one it says how to get one.
 
 ```bash
 npx anontun 3000
@@ -144,7 +139,7 @@ the Worker, and only the connector leg is HTTP.
   unless their base path is set to it (`npx anontun --keep-path` forwards the prefix unstripped).
   Both URL forms reach the same tunnel, so `--keep-path` decides per request, from the public
   `Host` header: a path-based request gets the prefix back, a host-based one does not.
-- Private tunnels: whoever has a tunnel's URL can use it (opening tunnels can be kept to yourself, see "A link only you know")
+- Private tunnels: whoever has a tunnel's URL can use it (opening tunnels can be kept to yourself, see "Deploy the relay")
 - Per-IP rate limiting
 - TCP/UDP forwarding (HTTP+WS only)
 
