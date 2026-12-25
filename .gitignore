@@ -1,8 +1,11 @@
 node_modules/
 dist/
+cli/relay/
 .wrangler/
 .dev.vars
 *.log
 .env
 .env.local
 .DS_Store
+site/public/deploy/
+site/public/relay/

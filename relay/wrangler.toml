@@ -3,10 +3,23 @@ main = "src/worker.ts"
 compatibility_date = "2025-05-01"
 compatibility_flags = ["nodejs_compat"]
 
+# Off on purpose, and no Logpush either: request URLs carry the relay's
+# links and the secret a CLI reconnects with.
+[observability]
+enabled = false
+
 [[durable_objects.bindings]]
 name = "TUNNEL"
 class_name = "TunnelDO"
 
+[[durable_objects.bindings]]
+name = "LINKS"
+class_name = "LinksDO"
+
 [[migrations]]
 tag = "v1"
-new_classes = ["TunnelDO"]
+new_sqlite_classes = ["TunnelDO"]
+
+[[migrations]]
+tag = "v2"
+new_sqlite_classes = ["LinksDO"]

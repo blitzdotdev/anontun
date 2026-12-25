@@ -10,6 +10,8 @@ The relay deliberately has no auth — that's the point. But it means anyone who
 
 Currently the only backpressure is CF's own subrequest quotas, which only kick in late.
 
+A relay with an owner (README, "Links") closes this: only who has a link can open tunnels. What follows is for one left open, or for a limit per link.
+
 ## What to do
 
 Add a per-IP token bucket on `/_connect`:

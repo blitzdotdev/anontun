@@ -1,0 +1,53 @@
+/* After teenyapp.com: white, thin lines, large light headings, one blue, and soft colours where the content is. */
+@font-face { font-family: Inter; src: url(/admin/inter.woff2) format("woff2"); font-weight: 100 900; font-display: swap }
+:root {
+  color-scheme: light dark; --page: #fff; --card: #fff; --ink: #202322; --text: #656b69; --muted: #6f7772; --rule: #e3e6e3; --line: #dde3d8; --green: #52614b; --blue: #2563d9; --blue-over: #1d54bd; --soft: #eff2eb; --soft-over: #e5eadf; --red: #b3372a; --shadow: 0 7px 24px rgb(41 50 29 / .04);
+  --t0: #f2f6fb; --i0: #2f5fa8; --t1: #f5f3fb; --i1: #6a5a9c; --t2: #f8f4ea; --i2: #7d6530; --t3: #eff5ef; --i3: #47683f; --t4: #fbf2ef; --i4: #97513c;
+}
+@media (prefers-color-scheme: dark) { :root {
+  --page: #151716; --card: #1c1f1e; --ink: #f0f2f0; --text: #a9b0ac; --muted: #929a95; --rule: #2c302e; --line: #323734; --green: #a9bb9f; --blue: #3b76e8; --blue-over: #4f86ee; --soft: #2a2f2b; --soft-over: #343a35; --red: #f0897c; --shadow: none;
+  --t0: #1d2530; --i0: #9cbdf0; --t1: #24212f; --i1: #bfb1ea; --t2: #29251b; --i2: #dcc48c; --t3: #1e2820; --i3: #a9cda0; --t4: #2c2220; --i4: #e6aa96;
+} }
+* { box-sizing: border-box } [hidden] { display: none !important } .off { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden }
+body { margin: 0; background: var(--page); color: var(--text); font: 15px/1.55 Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased }
+h1, h2, h3, p, ul, pre { margin: 0; padding: 0 } h1, h2, h3 { color: var(--ink); font-weight: 500; text-wrap: balance } h1 { font-size: 44px; line-height: 1.08; letter-spacing: -.045em } h2 { font-size: 22px; line-height: 28px; letter-spacing: -.03em } h3 { font-size: 15px; line-height: 24px; font-weight: 550; overflow-wrap: anywhere } p { text-wrap: pretty }
+button, input { font: inherit; color: inherit } button { cursor: pointer; border: 0; background: none; padding: 0 } button:disabled { opacity: .55; cursor: default } :focus-visible { outline: 2px solid var(--blue); outline-offset: 2px }
+svg.i { width: 16px; height: 16px; flex: none; fill: none; stroke: currentColor; stroke-width: 1.5; stroke-linecap: round; stroke-linejoin: round }
+code, pre { font-family: ui-monospace, "SF Mono", Menlo, Consolas, monospace; font-size: 13px } code { color: var(--ink); white-space: nowrap }
+.wide { width: 100%; max-width: 1216px; margin: 0 auto; padding: 0 28px } .label, .note { font-size: 13px; line-height: 20px; color: var(--muted) }
+
+header { border-bottom: 1px solid var(--rule) } header .wide { height: 72px; display: flex; align-items: center; justify-content: space-between } .logo { display: flex; align-items: center; gap: 12px; color: var(--ink); font-size: 24px; letter-spacing: -.045em; font-weight: 500 } .logo svg { width: 28px; height: 19px; fill: var(--blue) }
+.text { padding: 8px 0 } .text:hover { color: var(--ink) }
+.at { display: flex; align-items: center; gap: 8px; margin-top: 16px; color: var(--green); font-size: 14px } .at span { border-bottom: 1px solid var(--line); padding-bottom: 1px }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 28px; box-shadow: var(--shadow) }
+
+/* controls */
+.main { display: flex; align-items: center; justify-content: space-between; gap: 32px; height: 48px; padding: 0 20px; border-radius: 7px; background: var(--blue); color: #fff; font-size: 14px; font-weight: 500; transition: background-color .12s } .main:hover { background: var(--blue-over) }
+.soft { height: 32px; padding: 0 12px; border-radius: 4px; background: var(--soft); color: var(--green); font-size: 13px; font-weight: 500; white-space: nowrap; transition: background-color .12s } .soft:hover { background: var(--soft-over) }
+.icon { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 5px; color: var(--muted); position: relative } .icon:hover { background: var(--soft); color: var(--ink) } @media (pointer: coarse) { .icon::after { content: ""; position: absolute; inset: -5px } }
+.field { display: flex; align-items: center; gap: 4px; padding-right: 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--card) } .field:focus-within { border-color: var(--blue) } .field input { flex: 1; min-width: 0; height: 46px; padding: 0 14px; border: 0; background: none; outline: none; color: var(--ink) } .field input::placeholder { color: var(--muted) }
+.small { height: 32px; padding: 0 12px; border: 1px solid var(--rule); border-radius: 5px; font-size: 13px; color: var(--text); white-space: nowrap; transition: color .12s, border-color .12s } .small:hover { border-color: var(--muted); color: var(--ink) } .small.bare { border-color: transparent; padding: 0 } .small.sure { border-color: var(--red); color: var(--red); padding: 0 12px }
+.wrong { color: var(--red); font-size: 14px }
+
+/* signing in */
+#in { min-height: calc(100vh - 73px); padding-top: 24px; padding-bottom: 96px; display: grid; grid-template-columns: 1fr 440px; gap: 64px; align-items: center } #in h1 { font-size: 60px } #in .at { margin-top: 28px; font-size: 15px }
+.who { display: flex; align-items: center; gap: 16px; margin-bottom: 28px } .tile { display: grid; place-items: center; width: 44px; height: 44px; border-radius: 9px; background: var(--t1); color: var(--i1); flex: none } .tile svg { width: 18px; height: 18px }
+#sign .field { margin-top: 8px } #sign .main { width: 100%; justify-content: center; margin-top: 16px } #sign .wrong { margin-top: 12px } #sign .note { margin-top: 20px; padding-top: 20px; border-top: 1px solid var(--rule) } #eye[aria-pressed=false] svg:last-child, #eye[aria-pressed=true] svg:first-child { display: none }
+
+/* the tunnels that are open: a card each, in the colour of the link that opened it */
+#app { padding-top: 56px; padding-bottom: 96px; display: grid; grid-template-columns: minmax(0, 1fr) 420px; gap: 32px 56px; align-items: start } #err { grid-column: 1 / -1 }
+#tunnels { margin-top: 36px; display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 20px }
+.tunnel { border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--card) } .show { position: relative; display: flex; align-items: flex-end; height: 168px; padding: 0 18px 18px; background: var(--tint); border-bottom: 1px solid var(--rule) } .show > svg { position: absolute; inset: 0; width: 100%; height: 100% }
+.badge { display: grid; place-items: center; border-radius: 9px; background: color-mix(in srgb, var(--hue) 16%, var(--tint)); color: var(--hue); font-weight: 600; flex: none; width: 40px; height: 40px; font-size: 17px }
+.url { position: relative; display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; padding: 6px 12px; box-shadow: 0 0 0 1px rgb(0 0 0 / .07), 0 4px 14px rgb(0 0 0 / .1); border-radius: 6px; background: var(--card); color: var(--ink); font-size: 14px; text-decoration: none } /* (no ligatures: Inter draws the x of 5x2 as a times sign. What is long is the domain, which is said above) */ .url span { display: flex; min-width: 0; font-variant-ligatures: none; font-feature-settings: "calt" 0 } .url i { font-style: normal; color: var(--muted); min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap } .url svg { color: var(--muted) } .url:hover { box-shadow: 0 0 0 1.5px var(--hue), 0 4px 14px rgb(0 0 0 / .1) } .url:hover svg { color: var(--hue) }
+.foot { display: flex; align-items: center; gap: 4px; padding: 14px 12px 14px 18px; min-height: 68px } .foot div { flex: 1; min-width: 0 } .name { display: block; color: var(--ink); font-size: 14px; line-height: 20px; font-weight: 550; overflow-wrap: anywhere }
+.none { grid-column: 1 / -1; border: 1px solid var(--rule); border-radius: 10px; background: var(--t0); padding: 40px 32px } .none p { max-width: 44ch; margin-top: 8px } .none h2 + p { margin-bottom: 24px } .none code { display: inline-block; background: var(--card); border: 1px solid var(--rule); border-radius: 6px; padding: 11px 16px }
+
+/* who can open them */
+#access .note { margin: 6px 0 20px } #taken { margin-top: 8px }
+#made { margin-top: 16px; padding: 18px 20px 20px; border-radius: 8px; background: var(--t3) } #made .top { display: flex; align-items: center; justify-content: space-between; margin-right: -8px } #made p { font-size: 14px } #made pre { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--rule); border-radius: 6px; background: var(--card); color: var(--ink); white-space: pre-wrap; overflow-wrap: anywhere; line-height: 20px } #made .main { width: 100% }
+#links { list-style: none; margin-top: 16px } #links li { display: flex; align-items: center; gap: 12px; padding: 12px 0 } #links li + li { border-top: 1px solid var(--rule) } #links li:last-child { padding-bottom: 0 } #links .badge { width: 36px; height: 36px; font-size: 15px } #links div { flex: 1; min-width: 0 } #links .empty { color: var(--muted); font-size: 14px }
+
+@media (max-width: 1020px) { #app { grid-template-columns: minmax(0, 1fr) } #in { grid-template-columns: minmax(0, 440px); justify-content: center; align-content: center; gap: 36px } #in h1 { font-size: 44px } }
+@media (max-width: 560px) { .wide { padding: 0 18px } header .wide { height: 60px } h1, #in h1 { font-size: 36px } #app { padding-top: 32px; padding-bottom: 56px } #in { padding-top: 32px; align-content: start } .card { padding: 20px } #tunnels { margin-top: 24px } #links li:has(.sure) { flex-wrap: wrap } #links li:has(.sure) div { flex-basis: calc(100% - 48px) } #links li:has(.sure) .sure { margin-left: 48px } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important } }

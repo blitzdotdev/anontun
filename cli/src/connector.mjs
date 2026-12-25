@@ -45,6 +45,11 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
   })
 }
 
+function ended(why) {
+  console.error(`anontun: the tunnel is closed: ${why || "the relay's admin closed it"}`)
+  process.exit(1)
+}
+
 // keepPath: forward the public path with its /t/<token> prefix intact instead
 // of stripped. Needed for apps that must be served under that prefix — e.g. a
 // Vite dev server started with base=/t/<token>/ — otherwise the origin sees
@@ -173,6 +178,8 @@ function runWsTransport({ relayBase, originUrl, keepPath }) {
         // Fall back to a fresh tunnel: the URL changes, which is better than
         // exiting, and the new URL is printed on `registered`.
         if (code === 4403 || code === 4409) { token = null; secret = null }
+        // The relay's owner ended it: coming back would only be ended again.
+        if (code === 4410) ended(reason?.toString())
         retry(`relay socket closed (code=${code}${reason?.length ? ` ${reason.toString()}` : ""})`)
       })
       ws.on("error", (err) => retry(`relay socket error: ${err.message}`))
@@ -232,7 +239,7 @@ async function runSseTransport({ relayBase, originUrl, keepPath }) {
     if (!res.ok) {
       const text = await res.text().catch(() => "")
       // 403/409 mean the tunnel is gone or taken; a fresh token will not help either.
-      throw new Error(`relay answered ${res.status} on /_connect/sse: ${text.slice(0, 200)}`)
+      throw Object.assign(new Error(`relay answered ${res.status} on /_connect/sse: ${text.slice(0, 200)}`), { status: res.status })
     }
     if (!/text\/event-stream/.test(res.headers.get("content-type") ?? "")) {
       throw new Error(`relay did not open an event stream (content-type ${res.headers.get("content-type")})`)
@@ -249,6 +256,7 @@ async function runSseTransport({ relayBase, originUrl, keepPath }) {
           if (!announced) { announced = true; printRegistered(msg.url, originUrl, "sse") }
           return
         }
+        if (msg.type === "closed") ended(msg.reason)
         origin.handleFrame(msg)
       })
     } catch (e) {
@@ -374,15 +382,11 @@ function createOriginBridge(originUrl, keepPath, sendFrame) {
       res.on("data", (c) => chunks.push(c))
       res.on("end", () => {
         const respBody = Buffer.concat(chunks)
-        const respHeaders = {}
-        for (const [k, v] of Object.entries(res.headers)) {
-          respHeaders[k] = Array.isArray(v) ? v.join(", ") : String(v ?? "")
-        }
         sendFrame({
           type: "res_open",
           id: msg.id,
           status: res.statusCode ?? 502,
-          headers: respHeaders,
+          headers: responseHeaders(res.headers),
           body_b64: respBody.toString("base64"),
         })
       })
@@ -492,6 +496,18 @@ function printRegistered(url, originUrl, transport) {
   console.log(`\n  ${url}\n`)
   console.log(`  → ${originUrl}  (${transport})\n`)
   console.log(`  (Ctrl-C to stop)\n`)
+}
+
+// Node gives a repeated header as an array. Set-Cookie must stay one header per
+// cookie: joined with ", " a browser reads only the first one. Other repeated
+// headers are joined, as HTTP allows.
+function responseHeaders(headers) {
+  const out = {}
+  for (const [k, v] of Object.entries(headers)) {
+    if (k.toLowerCase() === "set-cookie") out[k] = [].concat(v).map(String)
+    else out[k] = Array.isArray(v) ? v.join(", ") : String(v ?? "")
+  }
+  return out
 }
 
 function stripHopByHop(headers) {

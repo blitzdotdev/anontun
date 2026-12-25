@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy anontun</title>
+<meta name="description" content="Set up your own tunnel relay on Cloudflare from your browser.">
+<link rel="icon" href="{{icon}}">
+<link rel="stylesheet" href="/deploy/style.css">
+</head>
+<body>
+<header><div class="wide"><a class="logo" href="/">{{mark}}anontun</a><a class="text" href="https://github.com/blitzdotdev/anontun">GitHub</a></div></header>
+<main class="wide" id="deploy">
+  <div>
+    <h1>Run your own tunnels on Cloudflare</h1>
+    <p class="lead">Give anything running on your computer a public address. It works with a free Cloudflare account.</p>
+    <ul class="points">
+      <li>{{icon:check}}Set it up from your browser</li>
+      <li>{{icon:check}}Decide who can open tunnels</li>
+      <li>{{icon:check}}We never save your Cloudflare login</li>
+    </ul>
+  </div>
+
+  <section class="card" aria-live="polite">
+    <p class="wrong" role="alert" id="wrong" hidden></p>
+
+    <form id="start" hidden>
+      <h2>Where do you want it?</h2>
+      <div class="pick">
+        <label><input type="radio" name="where" value="domain" checked><span><b>On my domain</b><span>Works best for most apps. Your domain needs to be on Cloudflare.</span></span></label>
+        <label><input type="radio" name="where" value="free"><span><b>On a free address</b><span>You get a workers.dev address and can add a domain later.</span></span></label>
+      </div>
+      <button class="main">Continue with Cloudflare{{icon:arrow-up-right}}</button>
+      <p class="note" id="asks"></p>
+    </form>
+
+    <form id="choose" hidden>
+      <h2>Check the details</h2>
+      <div id="q-account"><label class="label" for="account">Cloudflare account</label><div class="field"><select id="account"></select></div></div>
+      <div id="q-domain"><label class="label" for="sub">Address</label><div class="field both"><input id="sub" value="tunnel" autocomplete="off" autocapitalize="off" spellcheck="false"><i>.</i><select id="zone" aria-label="Domain"></select></div><p class="note">This is where your admin page will be. Each tunnel gets its own subdomain.</p></div>
+      <div id="q-own"><label class="label" for="own">Choose your free address</label><div class="field both"><input id="own" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your-name"><i>.workers.dev</i></div><p class="note">All the Workers on your account will share this address.</p></div>
+      <div id="q-name"><label class="label" for="name">Worker name</label><div class="field"><input id="name" value="anontun" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
+      <button class="main">Deploy</button>
+    </form>
+
+    <div id="work" hidden>
+      <h2 id="title">Deploying</h2>
+      <ol id="steps"></ol>
+      <div id="secret" hidden>
+        <label class="label" for="password">Admin password</label>
+        <div class="field"><input id="password" type="text" readonly><button type="button" class="icon" id="copy" aria-label="Copy the password">{{icon:copy}}</button></div>
+        <p class="note">Save it now because you won't be able to see it again.</p>
+      </div>
+      <p class="note" id="same" hidden>You already had this relay, so we updated it. Your admin password is still the same. <button type="button" class="link" id="renew">Set a new password</button></p>
+      <p class="note" id="later" hidden>The certificate for tunnel subdomains isn't ready yet. Your relay works in the meantime with longer tunnel addresses. Deploy again later to switch them over.</p>
+      <a class="main" id="open" target="_blank" rel="noopener" hidden><span>Open the admin page</span>{{icon:arrow-up-right}}</a>
+      <button type="button" class="main" id="again" hidden>Try again</button>
+      <p class="note" id="next" hidden>Create an access link on the admin page and add it to your computer. Then run <code>npx anontun 3000</code>.</p>
+    </div>
+
+    <div id="soon" hidden>
+      <h2>Deploy from a terminal</h2>
+      <p class="note">You need Node 22.19 or newer. This command signs you in to Cloudflare and sets everything up:</p>
+      <pre>npx anontun deploy</pre>
+    </div>
+  </section>
+</main>
+<div id="icons" hidden>{{icon:check}}</div>
+<script type="module" src="/deploy/deploy.js"></script>
+</body>
+</html>

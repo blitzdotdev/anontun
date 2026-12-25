@@ -5,7 +5,8 @@
 //   RELAY=https://tunnel.example.com node test/e2e.mjs   # against a deployed relay
 //
 // Env:
-//   RELAY         relay base URL; when unset, wrangler dev is started locally
+//   RELAY         relay base URL, or a link of one that has an owner (https://host/<secret>);
+//                 when unset, wrangler dev is started locally
 //   TUNNEL_HOST   host suffix for host-based URLs (default tunnel.test locally;
 //                 set it to the deployed value, e.g. tunnel.ijewel.info)
 //   SKIP_HOST=1   skip the host-based routing cases (no wildcard DNS yet)
@@ -74,6 +75,8 @@ const origin = http.createServer((req, res) => {
   req.on("end", () => {
     const body = Buffer.concat(chunks)
     if (u.pathname === "/hello") { res.setHeader("x-origin", "yes"); res.end(`hi ${u.search}`); return }
+    // Two cookies: each must reach the client as its own header.
+    if (u.pathname === "/cookies") { res.setHeader("set-cookie", ["a=1; Path=/", "b=2; Path=/; HttpOnly"]); res.end("cookies"); return }
     if (u.pathname.endsWith("/echo")) { res.setHeader("content-type", "application/json"); res.end(JSON.stringify({ method: req.method, path: req.url, headers: req.headers, body: body.toString("base64") })); return }  // any prefix, so --keep-path can be checked
     if (u.pathname === "/big") { res.setHeader("content-type", "application/octet-stream"); res.end(BIG); return }
     if (u.pathname.startsWith("/status/")) { res.statusCode = Number(u.pathname.slice(8)); res.end("status"); return }
@@ -101,23 +104,35 @@ otherHost.on("upgrade", (req, socket) => { otherHostHits++; socket.destroy() })
 await new Promise((r) => otherHost.listen(otherPort, "127.0.0.1", r))
 
 // ── relay: wrangler dev unless RELAY is given ──────────────────
-let relay = process.env.RELAY?.replace(/\/+$/, "")
-let wrangler = null
-if (!relay) {
+const relays = new Set()
+// npx starts wrangler, which starts workerd: end the whole group, however the test ends.
+process.on("exit", () => { for (const p of relays) try { process.kill(-p.pid, "SIGKILL") } catch {} })
+for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => process.exit(1))
+async function startRelay(vars) {
   const port = await freePort()
   // WRANGLER_DEV_ARGS: extra flags, e.g. "--env test" where the deploy config
   // carries routes (wrangler dev rewrites every request's host to the route's
   // hostname, which hides the Host header the host-based cases need).
   const extra = (process.env.WRANGLER_DEV_ARGS ?? "").split(" ").filter(Boolean)
-  wrangler = spawn("npx", ["wrangler", "dev", "--port", String(port), "--local", "--log-level", "info", "--var", `TUNNEL_HOST:${TUNNEL_HOST}`, ...extra],
-    { cwd: WRANGLER_DIR, env: { ...process.env, WRANGLER_SEND_METRICS: "false" }, stdio: ["ignore", "pipe", "pipe"] })
-  pipeOut(wrangler, "wrangler")
-  relay = `http://127.0.0.1:${port}`
-  await waitFor(async () => { try { const r = await fetch(`${relay}/_health`); return r.ok } catch { return false } }, 90_000, "wrangler dev")
+  const p = spawn("npx", ["wrangler", "dev", "--port", String(port), "--inspector-port", String(await freePort()), "--local", "--log-level", "info", ...Object.entries(vars).flatMap(([k, v]) => ["--var", `${k}:${v}`]), ...extra],
+    { cwd: WRANGLER_DIR, env: { ...process.env, WRANGLER_SEND_METRICS: "false" }, stdio: ["ignore", "pipe", "pipe"], detached: true })
+  relays.add(p)
+  pipeOut(p, "wrangler")
+  const url = `http://127.0.0.1:${port}`
+  await waitFor(async () => { try { const r = await fetch(`${url}/_health`); return r.ok } catch { return false } }, 90_000, "wrangler dev")
+  return url
+}
+// relay: where the public tunnels are. link: what the CLI is given (with the secret, if any).
+let link = process.env.RELAY?.replace(/\/+$/, "")
+let relay = link && new URL(link).origin
+if (!relay) {
+  relay = await startRelay({ TUNNEL_HOST })
+  link = relay
   console.log(`relay: ${relay} (wrangler dev, TUNNEL_HOST=${TUNNEL_HOST})`)
 } else {
   console.log(`relay: ${relay} (external, TUNNEL_HOST=${TUNNEL_HOST || "unset"})`)
 }
+const linkPath = link.slice(relay.length)
 const relayUrl = new URL(relay)
 
 // ── fake proxy that refuses WebSocket upgrades (Dasha's sandbox) ──
@@ -139,7 +154,7 @@ function startFakeProxy() {
   return new Promise((r) => fakeProxy.listen(fakePort, "127.0.0.1", r))
 }
 await startFakeProxy()
-const viaFake = `http://127.0.0.1:${fakePort}`
+const viaFake = `http://127.0.0.1:${fakePort}${linkPath}`
 
 // ── plain TCP passthrough, to cut a live WebSocket on demand ──
 // (only for a local http relay; an external https relay is used directly)
@@ -233,6 +248,9 @@ async function httpSuite(label, base, opts = {}) {
   check(`${label} status passthrough`, r4.status === 418, `${r4.status}`)
   const r5 = await request(`${base}slow`)
   check(`${label} slow origin (1.5 s)`, r5.status === 200 && r5.body.toString() === "slow", `${r5.status}`)
+  const r6 = await request(`${base}cookies`)
+  const cookies = [].concat(r6.headers["set-cookie"] ?? [])
+  check(`${label} one Set-Cookie header per cookie`, cookies.length === 2 && cookies[0].startsWith("a=1") && cookies[1].startsWith("b=2"), JSON.stringify(cookies))
 }
 
 // ── cases ──────────────────────────────────────────────────────
@@ -270,7 +288,7 @@ async function transportCase(label, relayBase, env) {
 
 // 1. ws transport (direct)
 {
-  const { c, pathBase } = await transportCase("ws", relay, { EXPECT_TRANSPORT: "ws" })
+  const { c, pathBase } = await transportCase("ws", link, { EXPECT_TRANSPORT: "ws" })
   // Clean exit: the CLI sends `bye`, so the relay tears the tunnel down at once
   // instead of holding requests for the reconnect grace.
   c.kill("SIGTERM"); await sleep(1500)
@@ -330,7 +348,7 @@ if (!process.env.RELAY && relayUrl.protocol === "http:") {
 // 3. --keep-path
 {
   console.log("\n== keep-path ==")
-  const c = startConnector(relay, ["--keep-path"], { ANONTUN_TRANSPORT: "ws" })
+  const c = startConnector(link, ["--keep-path"], { ANONTUN_TRANSPORT: "ws" })
   const url = await c.url()
   const token = tokenFromUrl(url)
   const pathBase = `${relay}/t/${token}/`
@@ -359,5 +377,4 @@ if (!process.env.RELAY && relayUrl.protocol === "http:") {
 // ── summary ────────────────────────────────────────────────────
 console.log(`\n${results.length - failed}/${results.length} checks passed${failed ? `, ${failed} FAILED` : ""}`)
 origin.close(); otherHost.close(); wss.close(); fakeProxy?.close(); tcpProxy?.close()
-wrangler?.kill("SIGTERM")
 process.exit(failed ? 1 : 0)

@@ -1,9 +1,17 @@
-// The anontun website: static files only (public/), served by Workers static
-// assets at anontun.aisocket.dev. Build first: node site/build.mjs.
-// Deploy: npx wrangler deploy (from site/).
+// The anontun website, at anontun.aisocket.dev: static files (public/), and worker.js for Deploy with Cloudflare.
+// Deploy: npx wrangler deploy (from site/). It builds the page and the relay first.
 {
   "name": "anontun-site",
-  "compatibility_date": "2026-10-01",
-  "assets": { "directory": "./public" },
+  "main": "worker.js",
+  "compatibility_date": "2026-05-01",
+  "build": { "command": "cd .. && npm run -s build && node site/build.mjs" },
+  "assets": { "directory": "./public", "binding": "ASSETS", "run_worker_first": ["/cf/*"] },
+  "observability": { "enabled": false },
+  "vars": {
+    // the OAuth client's ID (README.md): without it /deploy/ says how to do it from a terminal. It is not a secret
+    "CLIENT_ID": "",
+    // "yes" shows the button on the home page: once the client is public
+    "PUBLIC": "no"
+  },
   "routes": [{ "pattern": "anontun.aisocket.dev", "custom_domain": true }]
 }

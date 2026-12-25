@@ -9,14 +9,22 @@
 //          For clients behind an HTTPS-only proxy that cannot upgrade to
 //          WebSocket (CI runners, agent sandboxes).
 
+import type { LinksDO } from "./links"
+import type { TunnelDO } from "./tunnel-do"
+
 export interface Env {
-  TUNNEL: DurableObjectNamespace
+  TUNNEL: DurableObjectNamespace<TunnelDO>
+  LINKS: DurableObjectNamespace<LinksDO>
   // Optional. When set (e.g. "tunnel.ijewel.info"), every tunnel is also
   // reachable as https://<token>.<TUNNEL_HOST>/ with the path passed through
   // unchanged, and that is the URL handed to the connector. Needs a wildcard
   // DNS record + Worker route for *.<TUNNEL_HOST>. Path form /t/<token>/ on
   // the bare host keeps working either way.
   TUNNEL_HOST?: string
+  // The owner's password (a long random string; `anontun deploy` makes it). With it, tunnels
+  // are only opened with a link, https://<relay>/<secret>, that the owner made (links.ts); the
+  // tunnels themselves stay public. Without it the relay is open: anyone may open tunnels.
+  OWNER_PASSWORD?: string
 }
 
 // Connector → relay
@@ -46,7 +54,8 @@ export interface ResOpenFrame {
   type: "res_open"
   id: string
   status: number
-  headers: Record<string, string>
+  // Set-Cookie is an array, one value per cookie; older connectors send one joined string.
+  headers: Record<string, string | string[]>
   body_b64?: string  // for non-upgrade responses; full body
 }
 
