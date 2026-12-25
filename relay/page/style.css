@@ -1,0 +1,19 @@
+/* What this page adds to Blueprint: where things are. How they look is Blueprint's. */
+[hidden] { display: none !important } button, input { font-family: inherit }
+html { color-scheme: light dark } body { margin: 0; min-height: 100vh; background: var(--bp-palette-light-gray-5) } body.bp6-dark { background: var(--bp-palette-dark-gray-1); color: var(--bp-palette-light-gray-5) }
+.wide { max-width: 860px; margin: 0 auto; padding: 0 20px } main.wide { padding-top: 30px; padding-bottom: 60px; display: grid; gap: 20px }
+.logo { width: 22px; height: 22px; margin-right: 10px; flex: none } .logo rect { fill: var(--bp-palette-blue-3) } .logo path { fill: none; stroke: #fff; stroke-width: 3.5; stroke-linecap: round }
+.bp6-navbar { padding: 0 } .bp6-navbar .wide { display: flex; justify-content: space-between; gap: 12px } .bp6-navbar .wide > :first-child { min-width: 0 } .bp6-navbar h1 { margin: 0 } .bp6-button, .bp6-tag { white-space: nowrap }
+#in { min-height: 100vh; display: grid; place-items: center; padding: 20px } #sign { width: 100%; max-width: 400px; padding: 30px } .brand { display: flex; align-items: center; margin-bottom: 6px } .brand h1 { margin: 0; font-size: 22px; line-height: 28px } .brand .logo { width: 28px; height: 28px }
+#sign p { margin-bottom: 24px } #sign .bp6-callout { margin-bottom: 15px } #sign .bp6-input-group .bp6-input { padding-left: 40px; padding-right: 44px } #sign .bp6-form-helper-text { margin-top: 8px } #eye[aria-pressed=false] svg:last-child, #eye[aria-pressed=true] svg:first-child { display: none }
+.bp6-section-header { padding-top: 10px; padding-bottom: 10px }
+table.bp6-html-table { width: 100% } table.bp6-html-table td { vertical-align: middle } table.bp6-html-table :is(th, td):first-child { padding-left: 20px } table.bp6-html-table :is(th, td):last-child { padding-right: 14px; text-align: right; white-space: nowrap; width: 1% }
+td.name { font-weight: 600; overflow-wrap: anywhere } td.when { white-space: nowrap } td.address { overflow-wrap: anywhere } td.address a { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px }
+.copy { display: flex; gap: 10px; margin: 10px 0 } .copy pre { flex: 1; min-width: 0; margin: 0; white-space: pre-wrap; overflow-wrap: anywhere } #made .bp6-callout { padding-right: 50px } #made p { margin: 0 } #done { position: absolute; top: 8px; right: 8px }
+.bp6-non-ideal-state { padding: 34px 20px; height: auto } .bp6-non-ideal-state-visual svg { width: 36px; height: 36px }
+@media (max-width: 620px) {
+  .wide { padding: 0 12px } main.wide { padding-top: 12px; gap: 12px } .copy { flex-direction: column } .bp6-section-header { gap: 12px; padding-left: 14px; padding-right: 14px } #add, #made { padding: 14px } #made .bp6-callout { padding-right: 16px } .bp6-section-header-sub-title { white-space: normal } .bp6-tag { flex: none }
+  thead { display: none } table.bp6-html-table, table.bp6-html-table tbody { display: block } table.bp6-html-table tbody tr { display: grid; grid-template-columns: auto 1fr auto; column-gap: 10px; align-items: center; padding: 10px 8px 10px 14px } table.bp6-html-table tbody tr + tr { border-top: 1px solid rgb(17 20 24 / .15) } .bp6-dark table.bp6-html-table tbody tr + tr { border-color: rgb(255 255 255 / .2) }
+  table.bp6-html-table tbody tr td { display: block; padding: 0 !important; box-shadow: none !important; width: auto !important } table.bp6-html-table tbody tr td:first-child { grid-column: 1 / 3; margin-bottom: 4px } table.bp6-html-table tbody tr td:last-child { grid-column: 3; grid-row: 1 / 3 }
+  table.bp6-html-table tbody tr td:last-child:has(.sure) { grid-column: 1 / -1; grid-row: 3; margin-top: 8px }
+}

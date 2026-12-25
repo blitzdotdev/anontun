@@ -16,7 +16,7 @@
   ],
   "scripts": {
     "start": "node src/cli.mjs",
-    "prepack": "node ../scripts/build-relay.mjs"
+    "prepack": "node ../scripts/build-page.mjs && node ../scripts/build-relay.mjs"
   },
   "dependencies": {
     "ws": "^8.20.0"
