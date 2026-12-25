@@ -3,7 +3,7 @@
 // that the uploaded Worker is a relay whose link works.
 //   node test/deploy.mjs        (npm run build first; WRANGLER=<its bin/wrangler.js> for another version of it)
 import assert from "node:assert/strict"
-import { spawn } from "node:child_process"
+import { spawn, spawnSync } from "node:child_process"
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import http from "node:http"
 import { tmpdir } from "node:os"
@@ -34,12 +34,16 @@ const api = http.createServer(async (q, r) => {
   if ((q.method === "PUT" && !act) || (q.method === "POST" && act === "versions")) {
     const form = await new Response(body, { headers: { "content-type": q.headers["content-type"] } }).formData(), metadata = JSON.parse(await form.get("metadata").text?.() ?? form.get("metadata")), secrets = act && !metadata.keep_bindings?.includes("secret_text") ? {} : { ...w?.secrets }
     for (const b of metadata.bindings) if (b.type === "secret_text") secrets[b.name] = b.text
-    workers.set(key(name), { secrets, tag: metadata.migrations?.new_tag ?? w?.tag, metadata, code: await form.get(metadata.main_module).text(), times: (w?.times ?? 0) + 1 })
+    const vars = metadata.keep_bindings?.includes("plain_text") ? { ...w?.vars } : {}; for (const b of metadata.bindings) if (b.type === "plain_text") vars[b.name] = b.text
+    workers.set(key(name), { ...w, vars, secrets, tag: metadata.migrations?.new_tag ?? w?.tag, metadata, code: await form.get(metadata.main_module).text(), times: (w?.times ?? 0) + 1 })
     if (act) return ok({ id: "v2", startup_time_ms: 1, resources: { script: { etag: "e" }, bindings: [] }, metadata: { has_preview: false } })
     return ok({ id: name, tag: "x", deployment_id: "d", startup_time_ms: 1, default_environment: {}, entry_point: "worker.js" })
   }
   if (!w) return missing()
   if (act === "secrets") return ok(Object.keys(w.secrets).map((name) => ({ name, type: "secret_text" })))
+  if (act === "domains" && m[2].endsWith("/changeset")) return ok({ added: JSON.parse(body).map((d) => ({ hostname: d.hostname })), removed: [], updated: [], conflicting: [] })
+  if (act === "domains") { w.domains = JSON.parse(body).origins.map((d) => d.hostname); return ok(w.domains.map((hostname) => ({ hostname }))) }
+  if (act === "routes") { w.routes = JSON.parse(body).map((x) => x.pattern); return ok(w.routes) }
   if (act === "subdomain") return ok({ enabled: true, previews_enabled: false })
   if (act === "versions" || act === "deployments") return ok({ items: [], deployments: [] })
   return ok({})
@@ -65,6 +69,30 @@ try {
   workers.set("acc1/shop", { secrets: {}, times: 1 }); r = await run(["deploy", "--name", "shop"]); assert.equal(r.code, 1); assert.match(r.out, /already/); assert.equal(workers.get("acc1/shop").times, 1); r = await run(["deploy", "--name", "Bad Name"]); assert.match(r.out, /a name is/); pass("another Worker is not written over")
   // several accounts: said, not guessed
   accounts = [...accounts, { id: "acc2", name: "Work" }]; r = await run(["deploy", "--name", "second"]); assert.equal(r.code, 1); assert.match(r.out, /CLOUDFLARE_ACCOUNT_ID[\s\S]*Mine[\s\S]*Work/); r = await run(["deploy", "--name", "second"], { CLOUDFLARE_ACCOUNT_ID: "acc2" }); assert.equal(r.code, 0, r.out); assert.ok(workers.has("acc2/second")); assert.equal(links().last, "second"); pass("several accounts")
+
+  // on a domain: DNS and the certificate as a stand-in has them (stub.mjs); names for tunnels are given out once they work, not before
+  accounts = accounts.slice(0, 1); const stub = join(home, "stub.mjs"), dnsFile = join(home, "dns.json"), as = (x) => writeFileSync(dnsFile, JSON.stringify(x)), first = links().links.anontun, onDomain = (...a) => run(["deploy", "--domain", "tunnel.example.com", ...a], { NODE_OPTIONS: `--import ${stub}`, ANONTUN_WAIT: "0" })
+  writeFileSync(stub, `import dns from "node:dns/promises"; import { readFileSync } from "node:fs"; const { fetch } = globalThis, is = () => JSON.parse(readFileSync(${JSON.stringify(dnsFile)}))
+if (process.argv[1].endsWith("cli.mjs")) { dns.resolve4 = async (h) => { if (is().names?.some((n) => n.startsWith("*") ? h.endsWith(n.slice(1)) : n === h)) return ["192.0.2.1"]; throw Object.assign(new Error("no " + h), { code: "ENOTFOUND" }) }; dns.resolveSoa = async (h) => { if (h === "example.com") return {}; throw new Error("no") }
+globalThis.fetch = async (u, o) => { const a = is().answers; if (!a) throw new Error("no certificate"); return new Response(a, { status: a === "a shop" ? 200 : 404 }) } }`)
+  const w2 = () => workers.get("acc1/anontun"), relay = '{"error":{"code":"not_found","message":"no route"}}'
+  as({}); r = await onDomain(); assert.equal(r.code, 0, r.out); assert.deepEqual([w2().domains, w2().routes, w2().vars], [["tunnel.example.com"], ["*.tunnel.example.com/*"], {}]); assert.match(r.out, /add the DNS record {2}A {2}\*\.tunnel\.example\.com/)
+  assert.equal(links().links.anontun, `https://tunnel.example.com/${first.split("/").pop()}`); assert.equal(links().domains.anontun, "tunnel.example.com")
+  // at a terminal, the record is added there and then, by cf (a stand-in, which says what it was asked)
+  if (spawnSync("script", ["--version"]).status === 0) {
+    const asked = join(home, "cf.log"), cf = join(home, "cf.mjs"); writeFileSync(cf, `import { appendFileSync, writeFileSync } from "node:fs"; appendFileSync(${JSON.stringify(asked)}, JSON.stringify(process.argv.slice(2)) + "\\n"); if (process.argv[2] === "dns") writeFileSync(${JSON.stringify(dnsFile)}, JSON.stringify({ names: ["*.tunnel.example.com"], answers: ${JSON.stringify(relay)} }))`)
+    const p = spawn("script", ["-qec", `${process.execPath} ${join(ROOT, "cli/src/cli.mjs")} deploy --domain tunnel.example.com`, "/dev/null"], { cwd: home, env: { ...env, NODE_OPTIONS: `--import ${stub}`, ANONTUN_WAIT: "20", ANONTUN_CF: cf }, stdio: ["pipe", "pipe", "ignore"] }); let out = "", said = false
+    p.stdout.on("data", (d) => { out += d; if (!said && out.includes("[Y/n]")) { said = true; p.stdin.write("y\n") } }); await new Promise((r) => p.on("close", r))
+    const [login, record] = readFileSync(asked, "utf8").trim().split("\n").map((l) => JSON.parse(l)); assert.deepEqual(login, ["auth", "login"]); assert.deepEqual(record.slice(0, 5), ["dns", "records", "create", "--zone", "example.com"]); assert.deepEqual(JSON.parse(record[6]), { type: "A", name: "*.tunnel.example.com", content: "192.0.2.1", proxied: true, ttl: 1 })
+    assert.deepEqual(w2().vars, { TUNNEL_HOST: "tunnel.example.com" }); assert.ok(out.includes(`ANONTUN_RELAY=https://tunnel.example.com/${w2().secrets.RELAY_SECRET}`), out); w2().vars = {}; pass("at a terminal: the DNS record too, and the link is shown")
+  }
+  as({ names: ["*.tunnel.example.com"] }); r = await onDomain(); assert.match(r.out, /doesn't answer yet/); assert.deepEqual(w2().vars, {})
+  as({ names: ["*.tunnel.example.com"], answers: relay }); r = await onDomain(); assert.equal(r.code, 0, r.out); assert.deepEqual(w2().vars, { TUNNEL_HOST: "tunnel.example.com" }); assert.match(r.out, /Tunnels are https:\/\/<token>\.tunnel\.example\.com/); assert.equal(w2().secrets.RELAY_SECRET, first.split("/").pop())
+  pass("on a domain: its address, a route and names for tunnels, once they work")
+  r = await run(["deploy", "--new-link"], { NODE_OPTIONS: `--import ${stub}`, ANONTUN_WAIT: "0" }); assert.equal(r.code, 0, r.out); assert.deepEqual(w2().vars, { TUNNEL_HOST: "tunnel.example.com" }); assert.equal(links().links.anontun, `https://tunnel.example.com/${w2().secrets.RELAY_SECRET}`); pass("the domain stays at the next deploy")
+  // a site that is there already is not taken over by a script
+  as({ names: ["tunnel.example.com"], answers: "a shop" }); const { times } = w2(); r = await onDomain(); assert.equal(r.code, 1); assert.match(r.out, /is in use/); assert.equal(w2().times, times); r = await run(["deploy", "--domain", "nonsense"]); assert.match(r.out, /a domain is like/); pass("a site in use is not taken over")
+  now = w2()
 
   // what was uploaded is a relay, and the link opens it: run it, as Cloudflare would
   const dir = join(home, "up"), port = 20000 + Math.floor(Math.random() * 20000), site = http.createServer((q, s) => s.end("hello")); mkdirSync(dir); writeFileSync(join(dir, "worker.js"), now.code)

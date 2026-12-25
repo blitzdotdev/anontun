@@ -47,18 +47,21 @@ address, is `npx wrangler deploy` in `relay/` (the secret is the Worker's `RELAY
 
 ### On a domain of your own
 
-The domain has to be on the same Cloudflare account. In the dashboard, your Worker → Settings → Domains & Routes → Add:
+```bash
+npx anontun deploy --domain tunnel.example.com
+```
 
-1. **Custom Domain** `tunnel.example.com`. That is all it takes: your link is then also `https://tunnel.example.com/<secret>`, and tunnels
-   opened with it are `https://tunnel.example.com/t/<token>/`.
+The domain (`example.com`) has to be on the same Cloudflare account. Your link is then `https://tunnel.example.com/<secret>`, and each tunnel gets
+a name of its own, `https://<token>.tunnel.example.com/`, with the path untouched, which is what most web apps need.
 
-For a name for each tunnel, `https://<token>.tunnel.example.com/`, with the path untouched, which is what most web apps need:
+wrangler adds the name, its certificate and the route. It may not write DNS records, so for the names of tunnels one more is needed, `A *.tunnel.example.com
+192.0.2.1`, proxied (the address is never reached). In a terminal the command offers to add it, with Cloudflare's `cf` tool, which asks you to sign in once
+more; else it says so, and you add it and run the command again. Names are given out only once one of them answers, certificate and all:
+until then tunnels are `https://tunnel.example.com/t/<token>/`. Cloudflare promises a certificate for `tunnel.example.com` only; the ones
+we have seen covered `*.tunnel.example.com` too. If yours doesn't, tunnels keep the longer address.
 
-2. **Route** `*.tunnel.example.com/*`, on the same Worker.
-3. On the domain, DNS: an `A` record named `*.tunnel`, address `192.0.2.1`, **proxied** (the address is never reached: the route comes first).
-4. The Worker's Settings → Variables: `TUNNEL_HOST` = `tunnel.example.com`, as text.
-
-The certificate for `*.tunnel.example.com` comes with the custom domain of step 1, at no cost; it can take some minutes. `anontun deploy` leaves all of this as it is.
+`anontun deploy` remembers the domain. The workers.dev address goes on working. A site that is already at that name is not taken over: in a terminal
+you are asked, in a script it is refused.
 
 ## Test
 

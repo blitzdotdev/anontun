@@ -32,6 +32,8 @@ Env:
   ANONTUN_KEEP_PATH  1 = same as --keep-path
 
 anontun deploy:
+  --domain <name>    on a domain of yours, like tunnel.example.com: its link is there,
+                     and each tunnel gets a name of its own under it
   --name <name>      the Worker's name (anontun), for a second relay
   --new-link         a new secret: the old link stops opening tunnels
 
