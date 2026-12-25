@@ -26,11 +26,11 @@ async function signedIn(req: Request, password: string): Promise<boolean> {
 const json = (x: unknown, status = 200, headers: Record<string, string> = {}) => new Response(JSON.stringify(x), { status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers } })
 const no = (code: string, message: string, status: number) => json({ error: { code, message } }, status)
 
-export async function admin(req: Request, env: Env, password: string, hasPage: boolean): Promise<Response> {
+export async function admin(req: Request, env: Env, password: string, hasPage: boolean, relay = new URL(req.url).origin): Promise<Response> {
   const url = new URL(req.url), path = url.pathname.replace(/\/$/, ""), links = env.LINKS.get(env.LINKS.idFromName("links"))
   if (path === "/admin" && hasPage && req.method === "GET") {
     const nonce = hex(crypto.getRandomValues(new Uint8Array(16)))
-    return new Response(PAGE.replaceAll("{{nonce}}", nonce), { headers: {
+    return new Response(PAGE.replaceAll("{{nonce}}", nonce).replace("{{relay}}", relay), { headers: {
       "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "cross-origin-opener-policy": "same-origin",
       "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; img-src data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     } })

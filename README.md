@@ -49,7 +49,9 @@ npx anontun links revoke cloud sessions    # revoke it and close its tunnels
 **An access link is a secret**: treat it like a password and keep it out of repos. Tunnel URLs never show it, and without one everything but the tunnels
 themselves is a 404. The tunnels are public: anyone with a tunnel's URL reaches the port behind it.
 
-On a domain of your own (below) there is also an admin page, at `https://tunnel.example.com`: `npx anontun admin` shows its address and password. Not on workers.dev: tunnels there have the relay's own address, so a page that comes through one could act as you.
+There is also an admin page for this: `npx anontun admin` shows its address and password. On your own domain it is at the
+relay's address. On workers.dev, tunnels share the relay's address, and a page opened through one could act as you, so the admin page gets its own:
+a second, tiny Worker called `anontun-admin`.
 
 The list is in the relay: in the SQLite storage of a Durable Object, on your account. Of a link it has the name, a hash, and when it was made and used.
 The admin password can't open tunnels, and an access link can't manage anything. If the password leaks, run `npx anontun deploy --new-password`: it signs everyone out, and access links keep working.

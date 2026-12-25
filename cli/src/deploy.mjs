@@ -109,6 +109,23 @@ async function names(domain, dir) {
 
 // endregion
 
+/**
+ * The admin page at an address of its own, <name>-admin, for as long as tunnels have the relay's (relay/admin): where it is, or
+ * null. A Worker of that name that is something else is left alone.
+ */
+async function adminPage(name, address, asked, dir, env) {
+  const at = address.replace(`https://${name}.`, `https://${name}-admin.`)
+  if (at === address) return null
+  const there = await asked
+  if (there.code === 0 && relay(name)?.page !== at && await open(at) !== false) { console.log(`\n(No admin page: there is another Worker called ${name}-admin on this account.)`); return null }
+  writeFileSync(join(dir, "admin.js"), readFileSync(join(RELAY, "admin.worker.js")))
+  writeFileSync(join(dir, "admin.toml"), readFileSync(join(RELAY, "admin.wrangler.toml"), "utf8").replace(/^name = .*/m, `name = "${name}-admin"`).replace(/^main = .*/m, 'main = "admin.js"').replace(/^service = .*/m, `service = "${name}"`))
+  const up = await wrangler(["deploy", "--config", "admin.toml"], dir, { quiet: true, env })
+  if (up.code === 0) return at
+  console.log(`\n(The admin page couldn't be deployed. Until it is, use: npx anontun links)\n${(up.out + up.err).trim().split("\n").slice(-4).join("\n")}`)
+  return null
+}
+
 /** This computer's link, as soon as a new relay answers. */
 async function first(name) {
   for (const end = Date.now() + wait(90); ; ) try { return await myLink(name) } catch { if (Date.now() > end) return; await new Promise((r) => setTimeout(r, 3000)) }
@@ -140,7 +157,8 @@ export async function deploy(args) {
     console.log("Asking Cloudflare what is there…")
     const env = { CLOUDFLARE_ACCOUNT_ID: await account(dir), WRANGLER_OUTPUT_FILE_PATH: join(dir, "deployed.ndjson") }
     // which secrets the Worker of this name has, if there is one: a relay that is there keeps its password
-    const there = await wrangler(["secret", "list", "--name", name, "--format", "json"], dir, { quiet: true, env })
+    const ask = (name) => wrangler(["secret", "list", "--name", name, "--format", "json"], dir, { quiet: true, env }), askedAdmin = ask(`${name}-admin`)
+    const there = await ask(name)
     const exists = there.code === 0, owned = exists && /"OWNER_PASSWORD"/.test(there.out)
     if (!exists && !/10007|not found|does not exist/i.test(there.out + there.err)) throw new Error(`Cloudflare didn't say whether there is a Worker ${name}:\n${(there.out + there.err).trim().split("\n").slice(-6).join("\n")}`)
     if (exists && !owned && !newPassword && !/"RELAY_SECRET"/.test(there.out)) throw new Error(`there is a Worker called ${name} on this account already, without an admin password. If it is your earlier relay, --new-password sets one; otherwise choose another --name`)
@@ -164,17 +182,17 @@ export async function deploy(args) {
       if (is === "ready" && (await wrangler(["deploy", "--keep-vars", "--var", `TUNNEL_HOST:${domain}`], dir, { quiet: true, env })).code !== 0) is = "not yet"
     }
 
-    // (the relay sends links and the page to its domain only when that answers)
-    const page = is === "ready", before = relay(name)
-    keep(name, { ...(domain && { domain, page }), ...(before.link && domain && { link: `https://${domain}/${before.link.split("/").pop()}` }) })
+    // (with a name for each tunnel, the relay's own address has none of them, and can have the page)
+    const ready = is === "ready", page = ready ? `https://${domain}` : await adminPage(name, address, askedAdmin, dir, env), before = relay(name)
+    keep(name, { page, ...(domain && { domain }), ...(before.link && domain && { link: `https://${domain}/${before.link.split("/").pop()}` }) })
     const link = await first(name)
-    const tunnels = !domain ? "" : page ? `\nTunnels are https://<token>.${domain}/\n`
+    const tunnels = !domain ? "" : ready ? `\nTunnels are https://<token>.${domain}/\n`
       : `\nTunnels are https://${domain}/t/<token>/ for now. For https://<token>.${domain}/: ${is === "no record" ? `add the DNS record  A  *.${domain}  192.0.2.1  proxied, then` : "it doesn't answer yet (its certificate takes a while):"} run this again.\n`
     console.log(`\nYour relay is ${exists ? "up to date" : "up"}: ${domain ? `https://${domain}` : address}\n${tunnels}${link ? "\nOn this computer:\n\n  npx anontun 3000\n" : ""}
 For another computer or person, create an access link:
 
   npx anontun links add <name>
-${page ? `\nAdmin page: https://${domain} (npx anontun admin shows the password)\n` : ""}`)
+${page ? `\nAdmin page: ${page} (npx anontun admin shows the password)\n` : ""}`)
     if (!link) console.log(relay(name).owner ? "The relay isn't reachable yet; a new address can take a few minutes. After that, the commands above will work." : `The admin password isn't saved on this computer, so you can't create access links from here. --new-password sets a new one (saved in ${FILE}).`)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 }

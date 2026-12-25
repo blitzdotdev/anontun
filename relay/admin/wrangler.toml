@@ -1,0 +1,12 @@
+name = "anontun-admin"
+main = "worker.js"
+compatibility_date = "2025-05-01"
+workers_dev = true
+
+[observability]
+enabled = false
+
+[[services]]
+binding = "RELAY"
+service = "anontun"
+entrypoint = "AdminPage"

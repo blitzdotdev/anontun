@@ -1,6 +1,7 @@
 // The relays this computer knows, and what their owner does with them: anontun links, anontun admin.
 //
 // ~/.config/anontun/relays.json, readable by you only: {last, relays: {<name>: {address, domain, page, owner, link}}}
+//   page   where its admin page is
 //   owner  the owner's password (anontun deploy made it here)      link  this computer's own link to open tunnels with
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { homedir, hostname } from "node:os"
@@ -65,6 +66,6 @@ export async function links(args) {
 
 export async function admin(args) {
   const i = args.indexOf("--name"), r = mine(i >= 0 ? args[i + 1] : undefined)
-  if (!r.page) return console.log("The admin page needs a custom domain with a subdomain for each tunnel: npx anontun deploy --domain tunnel.example.com\nUntil then, use: npx anontun links")
-  console.log(`https://${r.domain}\n\n${process.stdout.isTTY ? `Admin password: ${r.owner}` : `The admin password isn't printed outside a terminal. It is saved in ${FILE}`}`)
+  if (!r.page) return console.log("This relay has no admin page yet. To add it: npx anontun deploy\nUntil then, use: npx anontun links")
+  console.log(`${r.page}\n\n${process.stdout.isTTY ? `Admin password: ${r.owner}` : `The admin password isn't printed outside a terminal. It is saved in ${FILE}`}`)
 }

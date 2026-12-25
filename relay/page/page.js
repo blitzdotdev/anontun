@@ -53,7 +53,8 @@ async function load(now = false) {
   if (!x.links.length) $("#links").append(el("li", { className: "empty", textContent: "No access links yet" }))
 }
 
-for (const h of document.querySelectorAll(".host")) h.textContent = location.host
+const relay = document.body.dataset.relay // the page can have an address of its own (relay/admin)
+for (const h of document.querySelectorAll(".host")) h.textContent = new URL(relay).host
 const forget = () => { $("#made").hidden = true; $("#made pre").textContent = ""; $("#made").dataset.of = "" }
 
 $("#sign").onsubmit = async (e) => {
@@ -66,7 +67,7 @@ $("#add").onsubmit = async (e) => {
   e.preventDefault(); const b = $("#add button"); b.disabled = true; say(null, "#taken")
   try {
     const l = await api("/links", "POST", { name: $("#whose").value })
-    $("#made h3").textContent = `Access link for ${l.name}`; $("#made pre").textContent = `ANONTUN_RELAY=${location.origin}/${l.secret}`; $("#made").dataset.of = l.id; $("#made").hidden = false; $("#add").reset(); $("#copy").focus(); await load(true)
+    $("#made h3").textContent = `Access link for ${l.name}`; $("#made pre").textContent = `ANONTUN_RELAY=${relay}/${l.secret}`; $("#made").dataset.of = l.id; $("#made").hidden = false; $("#add").reset(); $("#copy").focus(); await load(true)
   } catch (e) { e.status === 401 ? say(e) : say(e, "#taken") } finally { b.disabled = false }
 }
 $("#copy").onclick = () => copy($("#copy"), $("#made pre").textContent).catch(() => getSelection().selectAllChildren($("#made pre")))

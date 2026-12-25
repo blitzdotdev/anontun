@@ -16,7 +16,8 @@
 // With OWNER_PASSWORD set, the first two and the connector's are under /<secret>/, a link
 // the owner made, and a 404 anywhere else; and there is
 //   /admin                           → the links and open tunnels, for the owner (admin.ts);
-//                                      / goes there, on a relay with a domain
+//                                      / goes there, on a relay with a domain. Without one
+//                                      the page is at another address (AdminPage)
 // Public tunnel URLs are built from the host alone, so they never show a link.
 //
 // Connector flow (ws):
@@ -40,6 +41,7 @@
 //   2. Worker parses token, idFromName(token), forwards to that DO.
 //   3. DO's onRequest proxies through the connector.
 
+import { WorkerEntrypoint } from "cloudflare:workers"
 import { admin, sha256 } from "./admin"
 import { LinksDO } from "./links"
 import { TunnelDO } from "./tunnel-do"
@@ -47,6 +49,17 @@ import { generateToken, canonicalToken } from "./tokens"
 import type { Env } from "./types"
 
 export { LinksDO, TunnelDO }
+
+/** The admin page for a relay without a domain, at an address of its own: the Worker there (../admin) comes in here, and nothing else can. */
+export class AdminPage extends WorkerEntrypoint<Env> {
+  override fetch(req: Request): Response | Promise<Response> {
+    if (!this.env.OWNER_PASSWORD) return jsonError("not_found", "no route", 404)
+    const url = new URL(req.url)
+    // <name>-admin.<account>.workers.dev is the page of <name>.<account>.workers.dev, where links have to go
+    const relay = url.origin.replace(/^(https?:\/\/[^.]+)-admin(?=\.)/, "$1")
+    return url.pathname === "/" ? Response.redirect(`${url.origin}/admin`, 302) : admin(req, this.env, this.env.OWNER_PASSWORD, true, relay)
+  }
+}
 
 export default {
   async fetch(req: Request, env: Env): Promise<Response> {

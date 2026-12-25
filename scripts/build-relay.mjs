@@ -12,5 +12,6 @@ execFileSync("npx", ["wrangler", "deploy", "--dry-run", "--outdir", tmp], { cwd:
 mkdirSync(to, { recursive: true })
 writeFileSync(join(to, "worker.js"), readFileSync(join(tmp, "worker.js"), "utf8").replace(/\n\/\/# sourceMappingURL=.*\s*$/, "\n"))
 copyFileSync(join(ROOT, "relay/wrangler.toml"), join(to, "wrangler.toml"))
+for (const f of ["worker.js", "wrangler.toml"]) copyFileSync(join(ROOT, "relay/admin", f), join(to, `admin.${f}`))
 rmSync(tmp, { recursive: true, force: true })
 console.log("cli/relay/worker.js is built")
