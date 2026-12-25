@@ -38,10 +38,11 @@ async function load(now = false) {
   // drawn again only when something is different, and not under a question that waits for an answer
   const key = JSON.stringify(x) + Math.floor(Date.now() / 60000); if (!now && (key === last || $(".sure"))) return; last = key
   const at = new Map(x.links.map((l) => [l.id, l]))
+  const open = x.tunnels.map((t) => t.token)
   $("#tunnels").replaceChildren(...x.tunnels.map((t) => {
     const { name = "", n = 0 } = at.get(t.link) ?? {}, [first, ...rest] = new URL(t.url).host.split("."), c = el("button", { type: "button", className: "icon", "aria-label": `Copy ${t.url}`, onclick: () => copy(c, t.url).catch(say) }, icon("copy"))
     return tinted(el("article", { className: "tunnel" },
-      el("div", { className: "show" }, badge(name), el("a", { className: "url", title: t.url, href: t.url, target: "_blank", rel: "noopener noreferrer" }, el("span", {}, first, el("i", { textContent: `.${rest.join(".")}` })), icon("arrow-up-right"))),
+      el("div", { className: "show" }, picture(t.token, n, open), el("a", { className: "url", title: t.url, href: t.url, target: "_blank", rel: "noopener noreferrer" }, el("span", {}, first, el("i", { textContent: `.${rest.join(".")}` })), icon("arrow-up-right"))),
       el("div", { className: "foot" }, el("div", {}, el("span", { className: "name", textContent: name }), el("span", { className: "label", title: new Date(t.opened).toLocaleString(), textContent: `Opened ${ago(t.opened)}` })), c, sure(() => el("button", { type: "button", className: "icon" }, icon("x")), "Close it", t.url, "Close", () => api(`/tunnels/${t.token}`, "DELETE")))), n)
   }))
   if (!x.tunnels.length) $("#tunnels").append(el("div", { className: "none" }, el("h2", { textContent: "Nothing is open" }), el("p", { textContent: "A tunnel shows here for as long as this runs, on any computer that has a link:" }), el("code", { textContent: "npx anontun 3000" })))
@@ -71,5 +72,5 @@ $("#add").onsubmit = async (e) => {
 }
 $("#copy").onclick = () => copy($("#copy"), $("#made pre").textContent).catch(() => getSelection().selectAllChildren($("#made pre")))
 $("#done").onclick = forget
-const again = () => { if (!document.hidden && !$("#app").hidden) load() }; setInterval(again, 5000); document.addEventListener("visibilitychange", again)
+const again = () => { if (!document.hidden && !$("#app").hidden) load() }; setInterval(again, 5000); night.onchange = () => { if (!$("#app").hidden) load(true) }; document.addEventListener("visibilitychange", again)
 load()
