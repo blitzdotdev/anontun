@@ -30,7 +30,7 @@ const cloudflare = http.createServer(async (q, r) => {
   if (path === "/accounts") return ok(c.accounts)
   if (path === "/zones") return ok(p.get("account.id") === A ? c.zones : [])
   let m = /^\/zones\/\w+\/(workers\/routes|dns_records)$/.exec(path)
-  if (m) { const list = m[1] === "dns_records" ? c.dns : c.routes; if (q.method === "POST") { list.push(json()); return ok(json()) } return ok(p.get("name") ? list.filter((x) => x.name === p.get("name")) : list) }
+  if (m) { const list = m[1] === "dns_records" ? c.dns : c.routes; if (q.method === "POST") { list.push(json()); return ok(json()) } return ok(p.get("name.exact") ? list.filter((x) => x.name === p.get("name.exact")) : list) }
   m = /^\/accounts\/(\w+)\/workers\/(.*)$/.exec(path); assert.equal(m[1], A); const [what, name, act, more] = m[2].split("/"), w = c.scripts[name]
   if (what === "subdomain") { if (q.method === "PUT") { if (json().subdomain === "taken") return no(409, 10031, "unavailable"); c.subdomain = json().subdomain } return c.subdomain ? ok({ subdomain: c.subdomain }) : no(404, 10007, "no subdomain") }
   if (what === "domains") return ok(c.domains.filter((d) => d.hostname === p.get("hostname")))
@@ -88,6 +88,12 @@ try {
   fresh(); c.domains.push({ hostname: "tunnel.example.com", service: "shop" }); await start("domain"); await page.waitForSelector("#choose"); await page.click("#choose .main"); await page.waitForSelector("text=is already used by your Worker shop"); assert.deepEqual(c.scripts, {}); pass("another Worker or address is left alone")
   // a relay of before there were passwords gets one
   fresh(); c.scripts.anontun = { tag: "v1", times: 1, bindings: [{ type: "durable_object_namespace", name: "TUNNEL", class_name: "TunnelDO" }] }; await start("free"); await ready(); assert.deepEqual(c.scripts.anontun.d.migrations, { old_tag: "v1", new_tag: "v2", steps: [{ new_sqlite_classes: ["LinksDO"] }] }); assert.equal(bound("anontun", "OWNER_PASSWORD").text, await page.inputValue("#password")); pass("a relay from before gets a password")
+
+  // from another domain: names under the old one are not given out while the new one isn't ready
+  fresh(); c.scripts.anontun = { tag: "v2", times: 1, bindings: [{ type: "durable_object_namespace", name: "TUNNEL", class_name: "TunnelDO" }, { type: "secret_text", name: "OWNER_PASSWORD", text: "p" }, { type: "plain_text", name: "TUNNEL_HOST", text: "old.example.com" }] }
+  // and no certificate for them: the admin page gets its own address, and tunnels keep the longer one
+  await context.route(/^https:\/\/check-/, (r) => r.abort()); const slow = await context.newPage(); slow.setDefaultTimeout(15000); await slow.clock.install(); await slow.goto(`${site}/deploy/`); await slow.click("#start .main"); await slow.waitForSelector("#choose"); await slow.click("#choose .main"); await slow.waitForSelector("text=Waiting for the certificate"); await wait(300); assert.equal(bound("anontun", "TUNNEL_HOST").text, "")
+  await slow.clock.fastForward(250_000); await slow.waitForSelector("text=Your relay is ready"); assert.equal(await slow.getAttribute("#open", "href"), "https://anontun-admin.someone.workers.dev"); assert.equal(await slow.isVisible("#later"), true); assert.equal(bound("anontun", "TUNNEL_HOST").text, ""); assert.equal(bound("anontun", "OWNER_PASSWORD").text, "p"); await slow.close(); pass("no certificate for tunnels: an admin page all the same")
 
   // saying no; a sign-in started elsewhere; several accounts, one without domains
   fresh(); deny = true; await start("free"); await page.waitForSelector("text=You didn't allow access"); await page.goto(`${site}/deploy/?code=code1&state=x`); await page.waitForSelector("text=This sign-in has expired"); assert.deepEqual(c.scripts, {})

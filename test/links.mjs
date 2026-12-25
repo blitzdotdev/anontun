@@ -58,6 +58,11 @@ try {
   const made = await say("links", "add", "cloud", "sessions"); const link = /ANONTUN_RELAY=(\S+)/.exec(made.out)[1]; assert.equal((await fetch(`${link}/_health`)).status, 200); const list = await say("links"); assert.match(list.out, /my Mac +last used/); assert.match(list.out, /cloud sessions/); assert.match(list.out, /active: https:/); assert.ok(!list.out.includes(link.split("/").pop()))
   assert.match((await say("links", "revoke", "Cloud Sessions")).out, /Revoked the access link for cloud sessions/); assert.equal((await fetch(`${link}/_health`)).status, 404); assert.match((await say("links", "revoke", "nobody")).out, /no access link named/); assert.match((await say("admin")).out, /no admin page yet/); pass("anontun links: add, list, revoke; this computer's own is made when it is needed")
 
+  // this computer's own link was revoked: said, and the next time there is a new one
+  { const s = JSON.parse(readFileSync(kept)), was = s.relays.x.link; s.relays.x.link = `${relay}/${"f".repeat(48)}`; writeFileSync(kept, JSON.stringify(s)); const p = run([join(ROOT, "cli/src/cli.mjs"), String(origin.address().port)]); assert.equal(await p.gone, 1); assert.match(p.out, /access link was revoked/); assert.equal(JSON.parse(readFileSync(kept)).relays.x.link, undefined)
+    const q = run([join(ROOT, "cli/src/cli.mjs"), String(origin.address().port)]); await until("a new link", () => /https:\/\/\S+/.exec(q.out)); assert.notEqual(JSON.parse(readFileSync(kept)).relays.x.link, was); q.kill("SIGINT"); await q.gone; await until("one tunnel", async () => (await api()).json.tunnels.length === 1) }
+  pass("a revoked link of this computer is made again")
+
   // the page
   const page0 = await get("/admin"); assert.equal(page0.status, 200); assert.match(page0.headers["content-security-policy"], /frame-ancestors 'none'/); assert.equal((await get("/admin", { headers: { host: `127.0.0.1:${port}` } })).status, 404) // not where tunnels are served
   const root = await get("/"); assert.equal(root.status, 302); assert.equal(root.headers.location, `${relay}/admin`); assert.equal((await get("/", { headers: { host: `127.0.0.1:${port}` } })).status, 404); assert.equal((await get("/_health")).status, 404)

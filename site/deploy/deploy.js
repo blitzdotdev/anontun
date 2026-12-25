@@ -50,6 +50,7 @@ async function all(path) { const list = []; for (let page = 1; ; page++) { const
 
 let where, accounts = [], zones = [], password = null // password: one made here, which nobody shows again
 const files = {}, file = async (name) => files[name] ??= await fetch(`/relay/${name}`).then((r) => { if (!r.ok) throw new Error("The relay couldn't be downloaded"); return r.text() })
+const isDoor = (bindings, name) => bindings.some((b) => b.type === "service" && b.service === name)
 class Taken extends Error {} // something else is there: another name or address is needed
 
 async function upload(account, name, code, metadata) {
@@ -67,6 +68,7 @@ async function relay(account, name, { vars = {} } = {}) {
     ...(left.length && { migrations: { ...(done >= 0 && { old_tag: tag }), new_tag: left.at(-1).tag, steps: left.map(({ tag, ...step }) => step) } }),
   })
 }
+const record = async (zone, name) => (await get(`/zones/${zone.id}/dns_records?name.exact=${encodeURIComponent(name)}`)).find((r) => r.name === name)
 /** What a Worker of this name has, or null when there is none. */
 const bindings = async (account, name) => (await get(`/accounts/${account}/workers/scripts/${name}/settings`).catch(orNull([10007])))?.bindings ?? null
 
@@ -79,26 +81,41 @@ async function step(text, does) {
   try { const x = await does(); li.className = "done"; li.prepend($("#icons svg").cloneNode(true)); return x } catch (e) { li.className = "failed"; throw e }
 }
 
+/** The admin page at an address of its own, <name>-admin (relay/admin): where it is. */
+async function door(account, name, own) {
+  await step("Adding the admin page", async () => {
+    const on = (n) => cf(`/accounts/${account}/workers/scripts/${n}/subdomain`, "POST", { enabled: true, previews_enabled: false }), has = await bindings(account, `${name}-admin`)
+    if (has && !isDoor(has, name)) throw new Error(`Your account already has another Worker called ${name}-admin, so the admin page can't be added.`)
+    await on(name)
+    await upload(account, `${name}-admin`, await file("admin.js"), { compatibility_date: JSON.parse(await file("relay.json")).compatibility_date, bindings: [{ type: "service", name: "RELAY", service: name, entrypoint: "AdminPage" }] })
+    await on(`${name}-admin`)
+  })
+  const page = `https://${name}-admin.${own}.workers.dev`
+  await step("Waiting for the new address", async () => { if (!await until(() => `${page}/_health`, 120)) throw new Error("Your relay is deployed but the new address isn't working yet. Try again in a few minutes.") })
+  return page
+}
+
 async function deploy(renew = false) {
   const account = $("#account").value, name = $("#name").value.trim().toLowerCase(), zone = zones.find((z) => z.id === $("#zone").value), sub = $("#sub").value.trim().toLowerCase(), host = where === "domain" ? `${sub}.${zone.name}` : null
   if (!/^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$/.test(name)) throw new Taken("Worker names can only have letters, numbers and dashes.")
   if (host && !/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]{2,}$/.test(host)) throw new Taken("Addresses can only have letters, numbers and dashes.")
   const free = $("#own").value.trim().toLowerCase()
   if (!$("#q-own").hidden && !/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(free)) throw new Taken("Addresses can only have letters, numbers and dashes.")
-  $("#steps").replaceChildren(); $("#title").textContent = "Deploying"; for (const id of ["open", "again", "next", "same"]) $(`#${id}`).hidden = true
+  $("#steps").replaceChildren(); $("#title").textContent = "Deploying"; for (const id of ["open", "again", "next", "same", "later"]) $(`#${id}`).hidden = true
   show("work")
 
-  let own
+  let own, page
   const had = await step("Checking your account", async () => {
     const has = await bindings(account, name)
     if (has && !has.some((b) => b.type === "durable_object_namespace" && b.class_name === "TunnelDO")) { $("#q-name").hidden = false; throw new Taken(`Your account already has another Worker called ${name}. Choose another name.`) }
     if (host) {
       const used = (await get(`/accounts/${account}/workers/domains?hostname=${host}`)).find((d) => d.hostname === host)
       if (used && used.service !== name) throw new Taken(`${host} is already used by your Worker ${used.service}. Choose another address.`)
-      if (!used && (await get(`/zones/${zone.id}/dns_records?name=${host}`)).length) throw new Taken(`${host} is already in use. Choose another address.`)
+      if (!used && await record(zone, host)) throw new Taken(`${host} is already in use. Choose another address.`)
+      own = (await get(`/accounts/${account}/workers/subdomain`).catch(() => null))?.subdomain
     } else {
       const door = await bindings(account, `${name}-admin`)
-      if (door && !door.some((b) => b.type === "service" && b.service === name)) { $("#q-name").hidden = false; throw new Taken(`Your account already has another Worker called ${name}-admin. Choose another name.`) }
+      if (door && !isDoor(door, name)) { $("#q-name").hidden = false; throw new Taken(`Your account already has another Worker called ${name}-admin. Choose another name.`) }
       own = (await get(`/accounts/${account}/workers/subdomain`).catch(orNull([10007])))?.subdomain
       if (!own && $("#q-own").hidden) { $("#q-own").hidden = false; throw new Taken("Your account doesn't have a free address yet. Choose one to continue.") }
       own ??= (await cf(`/accounts/${account}/workers/subdomain`, "PUT", { subdomain: free }).catch((e) => { throw e.code === 10031 ? new Taken("That free address is taken. Choose another.") : e })).result.subdomain
@@ -108,7 +125,7 @@ async function deploy(renew = false) {
   })
   // a relay that has a password keeps it, unless a new one is wanted
   if (renew || !had?.some((b) => b.name === "OWNER_PASSWORD")) password ??= hex(24)
-  await step(had ? "Updating the relay" : "Uploading the relay", () => relay(account, name))
+  await step(had ? "Updating the relay" : "Uploading the relay", () => relay(account, name, { vars: host && had?.some((b) => b.name === "TUNNEL_HOST" && b.text !== host) ? { TUNNEL_HOST: "" } : {} })) // (names under another domain than before are given out again once they work)
   if (password) { $("#password").value = password; $("#secret").hidden = false } // at once, whatever happens from here
 
   if (host) {
@@ -118,22 +135,16 @@ async function deploy(renew = false) {
       if (route && route.script !== name) throw new Error(`${pattern} already goes to your Worker ${route.script}`)
       if (!route) await cf(`/zones/${zone.id}/workers/routes`, "POST", { pattern, script: name })
     })
-    await step("Adding the DNS record for tunnels", async () => { if (!(await get(`/zones/${zone.id}/dns_records?name=${encodeURIComponent(`*.${host}`)}`)).length) await cf(`/zones/${zone.id}/dns_records`, "POST", { type: "A", name: `*.${host}`, content: "192.0.2.1", proxied: true, ttl: 1, comment: "anontun: names for tunnels" }) })
+    await step("Adding the DNS record for tunnels", async () => { if (!await record(zone, `*.${host}`)) await cf(`/zones/${zone.id}/dns_records`, "POST", { type: "A", name: `*.${host}`, content: "192.0.2.1", proxied: true, ttl: 1, comment: "anontun: names for tunnels" }) })
     // names for tunnels are given out once they work, not before. (A new name each time: that there was none a moment ago is remembered.)
-    await step("Waiting for the certificate (this can take a few minutes)", async () => { if (!await until(() => `https://check-${hex(4)}.${host}/`, 300)) throw new Error("The certificate isn't ready yet. Try again in a few minutes and it will continue from here.") })
-    await step("Turning on tunnel addresses", () => relay(account, name, { vars: { TUNNEL_HOST: host } }))
-  } else {
-    await step("Adding the admin page", async () => {
-      const on = (n) => cf(`/accounts/${account}/workers/scripts/${n}/subdomain`, "POST", { enabled: true, previews_enabled: false })
-      await on(name)
-      await upload(account, `${name}-admin`, await file("admin.js"), { compatibility_date: JSON.parse(await file("relay.json")).compatibility_date, bindings: [{ type: "service", name: "RELAY", service: name, entrypoint: "AdminPage" }] })
-      await on(`${name}-admin`)
-    })
-    await step("Waiting for the new address", async () => { if (!await until(() => `https://${name}-admin.${own}.workers.dev/_health`, 120)) throw new Error("Your relay is deployed but the new address isn't working yet. Try again in a few minutes.") })
-  }
+    if (await step("Waiting for the certificate (this can take a few minutes)", () => until(() => `https://check-${hex(4)}.${host}/`, 240))) { await step("Turning on tunnel addresses", () => relay(account, name, { vars: { TUNNEL_HOST: host } })); page = `https://${host}` }
+    // until then tunnels have the relay's address, and the admin page needs another one
+    else if (own) { page = await door(account, name, own); $("#later").hidden = false }
+    else throw new Error("The certificate isn't ready yet. Try again in a few minutes and it will continue from here.")
+  } else page = await door(account, name, own)
 
   $("#title").textContent = "Your relay is ready"
-  $("#open").href = host ? `https://${host}` : `https://${name}-admin.${own}.workers.dev`
+  $("#open").href = page
   $("#open").hidden = $("#next").hidden = false; $("#same").hidden = !!password
   if (password) signOut()
 }

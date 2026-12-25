@@ -4,7 +4,7 @@
 //   node test/deploy.mjs        (npm run build first; WRANGLER=<its bin/wrangler.js> for another version of it)
 import assert from "node:assert/strict"
 import { spawn, spawnSync } from "node:child_process"
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs"
 import http from "node:http"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
@@ -66,7 +66,7 @@ try {
   // the first time: a Worker with an owner's password from the start, kept here and not printed where a machine reads
   let r = await run(["deploy"]); assert.equal(r.code, 0, r.out)
   const w = workers.get("acc1/anontun"), owner = w.secrets.OWNER_PASSWORD, address = "https://anontun.someone.workers.dev"
-  assert.match(owner, /^[0-9a-f]{48}$/); assert.deepEqual(kept(), { last: "anontun", relays: { anontun: { address, owner, page: "https://anontun-admin.someone.workers.dev" } } }); assert.equal(statSync(file).mode & 0o777, 0o600); assert.ok(!r.out.includes(owner)); assert.match(r.out, /isn't reachable yet/)
+  assert.match(owner, /^[0-9a-f]{48}$/); assert.deepEqual(kept(), { last: "anontun", relays: { anontun: { address, account: "acc1", owner, page: "https://anontun-admin.someone.workers.dev" } } }); assert.equal(statSync(file).mode & 0o777, 0o600); assert.ok(!r.out.includes(owner)); assert.match(r.out, /isn't reachable yet/)
   assert.deepEqual(w.metadata.migrations, { new_tag: "v2", steps: [{ new_sqlite_classes: ["TunnelDO"] }, { new_sqlite_classes: ["LinksDO"] }] }); assert.notEqual(w.metadata.observability?.enabled, true); pass("one command, a password for its owner from the start")
   const door = workers.get("acc1/anontun-admin"); assert.deepEqual(door.metadata.bindings, [{ name: "RELAY", type: "service", service: "anontun", entrypoint: "AdminPage" }]); assert.deepEqual(door.secrets, {}); assert.match(door.code, /env\.RELAY\.fetch/); assert.match(r.out, /Admin page: https:\/\/anontun-admin\.someone\.workers\.dev /); pass("without a domain, the admin page at an address of its own")
 
@@ -79,12 +79,13 @@ try {
   // a Worker of that name that is something else is not written over
   workers.set("acc1/shop", { secrets: {}, times: 1 }); r = await run(["deploy", "--name", "shop"]); assert.equal(r.code, 1); assert.match(r.out, /already/); assert.equal(workers.get("acc1/shop").times, 1); r = await run(["deploy", "--name", "Bad Name"]); assert.match(r.out, /a name is/); pass("another Worker is not written over")
   // several accounts: said, not guessed
-  accounts = [...accounts, { id: "acc2", name: "Work" }]; r = await run(["deploy", "--name", "second"]); assert.equal(r.code, 1); assert.match(r.out, /CLOUDFLARE_ACCOUNT_ID[\s\S]*Mine[\s\S]*Work/); r = await run(["deploy", "--name", "second"], { CLOUDFLARE_ACCOUNT_ID: "acc2" }); assert.equal(r.code, 0, r.out); assert.ok(workers.has("acc2/second")); assert.equal(kept().last, "second"); pass("several accounts")
+  accounts = [...accounts, { id: "acc2", name: "Work" }]; r = await run(["deploy", "--name", "second"]); assert.equal(r.code, 1); assert.match(r.out, /CLOUDFLARE_ACCOUNT_ID[\s\S]*Mine[\s\S]*Work/); r = await run(["deploy", "--name", "second"], { CLOUDFLARE_ACCOUNT_ID: "acc2" }); assert.equal(r.code, 0, r.out); assert.ok(workers.has("acc2/second")); assert.equal(kept().last, "second")
+  const before = known(); r = await run(["deploy"], { CLOUDFLARE_ACCOUNT_ID: "acc2" }); assert.equal(r.code, 1); assert.match(r.out, /on another Cloudflare account/); assert.ok(!workers.has("acc2/anontun")); assert.deepEqual(known(), before); pass("several accounts; a relay on one keeps its password")
 
   // on a domain: names for tunnels are given out once they work, not before
   accounts = accounts.slice(0, 1); const first = known().link, onDomain = (...a) => run(["deploy", "--domain", "tunnel.example.com", ...a])
   const w2 = () => workers.get("acc1/anontun"), relay = '{"error":{"code":"not_found","message":"no route"}}'
-  as({}); r = await onDomain(); assert.equal(r.code, 0, r.out); assert.deepEqual([w2().domains, w2().routes, w2().vars], [["tunnel.example.com"], ["*.tunnel.example.com/*"], {}]); assert.match(r.out, /add the DNS record {2}A {2}\*\.tunnel\.example\.com/)
+  as({}); r = await onDomain(); assert.equal(r.code, 0, r.out); assert.deepEqual([w2().domains, w2().routes, w2().vars], [["tunnel.example.com"], ["*.tunnel.example.com/*"], { TUNNEL_HOST: "" }]); assert.match(r.out, /add the DNS record {2}A {2}\*\.tunnel\.example\.com/)
   assert.deepEqual([known().link, known().domain, known().page], [`https://tunnel.example.com/${first.split("/").pop()}`, "tunnel.example.com", "https://anontun-admin.someone.workers.dev"])
   // at a terminal, the record is added there and then, by cf (a stand-in, which says what it was asked)
   if (spawnSync("script", ["--version"]).status === 0) {
@@ -94,12 +95,24 @@ try {
     const [login, record] = readFileSync(asked, "utf8").trim().split("\n").map((l) => JSON.parse(l)); assert.deepEqual(login, ["auth", "login"]); assert.deepEqual(record.slice(0, 5), ["dns", "records", "create", "--zone", "example.com"]); assert.deepEqual(JSON.parse(record[6]), { type: "A", name: "*.tunnel.example.com", content: "192.0.2.1", proxied: true, ttl: 1 })
     assert.deepEqual(w2().vars, { TUNNEL_HOST: "tunnel.example.com" }); assert.match(out, /Admin page: https:\/\/tunnel\.example\.com /); assert.ok(!out.includes(known().owner)); w2().vars = {}; pass("at a terminal: the DNS record too")
   }
-  as({ names: ["*.tunnel.example.com"] }); r = await onDomain(); assert.match(r.out, /doesn't answer yet/); assert.deepEqual(w2().vars, {})
+  as({ names: ["*.tunnel.example.com"] }); r = await onDomain(); assert.match(r.out, /doesn't answer yet/); assert.ok(!w2().vars.TUNNEL_HOST)
   as({ names: ["*.tunnel.example.com"], answers: relay }); r = await onDomain(); assert.equal(r.code, 0, r.out); assert.deepEqual(w2().vars, { TUNNEL_HOST: "tunnel.example.com" }); assert.match(r.out, /Tunnels are https:\/\/<token>\.tunnel\.example\.com/); assert.equal(w2().secrets.OWNER_PASSWORD, known().owner); assert.equal(known().page, "https://tunnel.example.com"); r = await run(["admin"]); assert.match(r.out, /^https:\/\/tunnel\.example\.com\n/); assert.ok(!r.out.includes(known().owner))
   pass("on a domain: its address, a route and names for tunnels, once they work")
   r = await run(["deploy", "--new-password"]); assert.equal(r.code, 0, r.out); assert.deepEqual(w2().vars, { TUNNEL_HOST: "tunnel.example.com" }); assert.deepEqual([known().domain, known().owner], ["tunnel.example.com", w2().secrets.OWNER_PASSWORD]); pass("the domain stays at the next deploy")
   // a site that is there already is not taken over by a script
-  as({ names: ["tunnel.example.com"], answers: "a shop" }); const { times } = w2(); r = await onDomain(); assert.equal(r.code, 1); assert.match(r.out, /is in use/); assert.equal(w2().times, times); r = await run(["deploy", "--domain", "nonsense"]); assert.match(r.out, /a domain is like/); pass("a site in use is not taken over")
+  as({ names: ["tunnel.example.com"], answers: "a shop" }); const { times } = w2(); r = await onDomain(); assert.equal(r.code, 1); assert.match(r.out, /is in use/); assert.equal(w2().times, times); r = await run(["deploy", "--domain", "nonsense"]); assert.match(r.out, /a domain is like/); 
+  if (spawnSync("script", ["--version"]).status === 0) { // a person is asked, and no is no
+    const p = spawn("script", ["-qec", `${process.execPath} ${join(ROOT, "cli/src/cli.mjs")} deploy --domain tunnel.example.com`, "/dev/null"], { cwd: home, env: { ...env, NODE_OPTIONS: `--import ${stub}`, ANONTUN_WAIT: "0" }, stdio: ["pipe", "pipe", "ignore"] }); let out = "", said = false
+    p.stdout.on("data", (d) => { out += d; if (!said && out.includes("[y/N]")) { said = true; p.stdin.write("\n") } }); await new Promise((r) => p.on("close", r)); assert.ok(said, out); assert.match(out, /is in use by something else/); assert.equal(w2().times, times)
+  }
+  pass("a site in use is not taken over")
+  // another domain than before: names under the old one are not given out any more
+  as({}); r = await run(["deploy", "--domain", "other.example.com"]); assert.equal(r.code, 0, r.out); assert.deepEqual([w2().domains, w2().vars.TUNNEL_HOST], [["other.example.com"], ""]); pass("another domain")
+  // the Worker was deleted: the new one doesn't know the old link
+  as({ down: true }); workers.delete("acc1/anontun"); r = await run(["deploy"]); assert.equal(r.code, 0, r.out); assert.equal(known().link, undefined); assert.equal(known().owner, w2().secrets.OWNER_PASSWORD)
+  // stopped half way: the password isn't left in a file
+  { const tmp = join(home, "tmp"); mkdirSync(tmp); const p = spawn(process.execPath, [join(ROOT, "cli/src/cli.mjs"), "deploy", "--new-password"], { cwd: home, env: { ...env, TMPDIR: tmp, NODE_OPTIONS: `--import ${stub}`, ANONTUN_WAIT: "0" }, stdio: "ignore" }); for (let i = 0; i < 400 && !readdirSync(tmp).some((d) => existsSync(join(tmp, d, ".owner"))); i++) await wait(25); assert.ok(readdirSync(tmp).some((d) => existsSync(join(tmp, d, ".owner")))); p.kill("SIGINT"); await new Promise((r) => p.on("close", r)); assert.ok(!readdirSync(tmp).some((d) => existsSync(join(tmp, d, ".owner")))) }
+  pass("deleted and deployed again; stopped half way")
   now = w2()
 
   // what was uploaded is a relay, and the link opens it: run it, as Cloudflare would

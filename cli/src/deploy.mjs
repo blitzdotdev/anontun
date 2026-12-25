@@ -80,10 +80,10 @@ async function named(domain) {
   return r?.status === 404 && r.text.includes('"not_found"') ? "ready" : "not yet"
 }
 const wait = (s) => Number(process.env.ANONTUN_WAIT ?? s) * 1000 // (tests don't)
-async function yes(question) {
-  if (!process.stdin.isTTY) return false
+async function yes(question, unless = true) { // unless: what Enter means
+  if (!process.stdin.isTTY || !process.stdout.isTTY) return false
   const ask = createInterface({ input: process.stdin, output: process.stdout })
-  try { return !/^n/i.test((await ask.question(`${question} [Y/n] `)).trim()) } finally { ask.close() }
+  try { const a = (await ask.question(`${question} ${unless ? "[Y/n]" : "[y/N]"} `)).trim(); return a ? /^y/i.test(a) : unless } finally { ask.close() }
 }
 /** The record that brings every <token>.<domain> to Cloudflare. wrangler may not write those; cf, Cloudflare's other tool, may. */
 async function addRecord(domain, dir) {
@@ -141,14 +141,15 @@ export async function deploy(args) {
   }
   if (!/^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$/.test(name)) throw new Error("a name is made of lowercase letters, numbers and dashes")
   if (domain !== undefined && !/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(domain)) throw new Error("a domain is like tunnel.example.com")
-  // someone else's site is not taken over: wrangler asks a person, and nobody else
-  if (domain && !process.stdin.isTTY && (await addresses(domain)).length && await open(`https://${domain}`) === null) throw new Error(`${domain} is in use by something else. Choose another name or run this in a terminal to replace it`)
+  // another site is not taken over without a yes. (wrangler asks only when its output is a terminal's, and goes on after a no)
+  if (domain && (await addresses(domain)).length && await open(`https://${domain}`) === null && !await yes(`${domain} is already in use by something else. Replace it with the relay?`, false)) throw new Error(`${domain} is in use by something else. Choose another name${process.stdin.isTTY && process.stdout.isTTY ? "" : " or run this in a terminal to replace it"}`)
   domain ??= relay(name)?.domain
   const [major, minor] = process.versions.node.split(".").map(Number)
   if (major < 22 || (major === 22 && minor < 19)) throw new Error(`deploying needs Node 22.19 or newer (Cloudflare's wrangler does); this is ${process.versions.node}. Tunnels themselves run on 18`)
   if (!existsSync(join(RELAY, "worker.js"))) throw new Error("the relay isn't built here: npm run build, in the repo")
 
-  const dir = mkdtempSync(join(tmpdir(), "anontun-"))
+  const dir = mkdtempSync(join(tmpdir(), "anontun-")), clean = () => rmSync(dir, { recursive: true, force: true }), stopped = () => { clean(); process.exit(130) }
+  for (const s of ["SIGINT", "SIGTERM", "SIGHUP"]) process.on(s, stopped) // the password is in there for a moment
   try {
     writeFileSync(join(dir, "worker.js"), readFileSync(join(RELAY, "worker.js")))
     writeFileSync(join(dir, "wrangler.toml"), readFileSync(join(RELAY, "wrangler.toml"), "utf8")
@@ -156,6 +157,9 @@ export async function deploy(args) {
 
     console.log("Checking your Cloudflare account…")
     const env = { CLOUDFLARE_ACCOUNT_ID: await account(dir), WRANGLER_OUTPUT_FILE_PATH: join(dir, "deployed.ndjson") }
+    // relays are known here by their names: one on another account would lose its password to this one
+    const known = relay(name)
+    if (known?.account && known.account !== env.CLOUDFLARE_ACCOUNT_ID) throw new Error(`this computer already has a relay called ${name} on another Cloudflare account. Choose another name for this one with --name`)
     // which secrets the Worker of this name has, if there is one: a relay that is there keeps its password
     const ask = (name) => wrangler(["secret", "list", "--name", name, "--format", "json"], dir, { quiet: true, env }), askedAdmin = ask(`${name}-admin`)
     const there = await ask(name)
@@ -166,10 +170,11 @@ export async function deploy(args) {
     const owner = owned && !newPassword ? null : randomBytes(24).toString("hex")
     if (owner) writeFileSync(join(dir, ".owner"), `OWNER_PASSWORD=${owner}\n`, { mode: 0o600 })
     // (--keep-vars: Cloudflare is told to keep what the Worker has: its password, and what was set in the dashboard)
-    const up = await wrangler(["deploy", "--keep-vars", ...(owner ? ["--secrets-file", ".owner"] : [])], dir, { env })
+    // (names under another domain than before are given out again once they work)
+    const up = await wrangler(["deploy", "--keep-vars", ...(domain && known?.domain !== domain ? ["--var", "TUNNEL_HOST:"] : []), ...(owner ? ["--secrets-file", ".owner"] : [])], dir, { env })
     if (up.code !== 0) throw new Error("the deploy failed (above is why)")
     const said = existsSync(env.WRANGLER_OUTPUT_FILE_PATH) ? readFileSync(env.WRANGLER_OUTPUT_FILE_PATH, "utf8") : "", address = /https:\/\/[a-z0-9.-]+\.workers\.dev/.exec(said)?.[0] ?? (domain && `https://${domain}`)
-    if (address) keep(name, { address, ...(owner && { owner }) }) // at once: nobody shows it again, whatever goes wrong from here
+    if (address) keep(name, { address, account: env.CLOUDFLARE_ACCOUNT_ID, ...(owner && { owner }), ...(!exists && { link: undefined }) }) // at once: nobody shows it again, whatever goes wrong from here
     else throw new Error("it is deployed, but Cloudflare gave it no workers.dev address: turn that on for it in the dashboard, then run this again with --new-password")
 
     // the one thing that must not be: a relay anyone can open tunnels on
@@ -179,6 +184,7 @@ export async function deploy(args) {
     let is = null
     if (domain) {
       is = await names(domain, dir).catch((e) => { console.log(`(${e.message})`); return "not yet" })
+      if (is === "ready" && await open(`https://${domain}`) !== false) { console.log(`(${domain} itself doesn't reach the relay)`); is = "not yet" }
       if (is === "ready" && (await wrangler(["deploy", "--keep-vars", "--var", `TUNNEL_HOST:${domain}`], dir, { quiet: true, env })).code !== 0) is = "not yet"
     }
 
@@ -194,5 +200,5 @@ For another computer or person, create an access link:
   npx anontun links add <name>
 ${page ? `\nAdmin page: ${page} (npx anontun admin shows the password)\n` : ""}`)
     if (!link) console.log(relay(name).owner ? "The relay isn't reachable yet. The commands above will work in a few minutes." : `The admin password isn't saved on this computer, so you can't create access links from here. Run this again with --new-password to set a new one.`)
-  } finally { rmSync(dir, { recursive: true, force: true }) }
+  } finally { clean() }
 }

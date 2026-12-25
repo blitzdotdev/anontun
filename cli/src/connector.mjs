@@ -239,7 +239,7 @@ async function runSseTransport({ relayBase, originUrl, keepPath }) {
     if (!res.ok) {
       const text = await res.text().catch(() => "")
       // 403/409 mean the tunnel is gone or taken; a fresh token will not help either.
-      throw new Error(`relay answered ${res.status} on /_connect/sse: ${text.slice(0, 200)}`)
+      throw Object.assign(new Error(`relay answered ${res.status} on /_connect/sse: ${text.slice(0, 200)}`), { status: res.status })
     }
     if (!/text\/event-stream/.test(res.headers.get("content-type") ?? "")) {
       throw new Error(`relay did not open an event stream (content-type ${res.headers.get("content-type")})`)

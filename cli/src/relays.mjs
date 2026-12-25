@@ -1,6 +1,6 @@
 // The relays this computer knows, and what their owner does with them: anontun links, anontun admin.
 //
-// ~/.config/anontun/relays.json, readable by you only: {last, relays: {<name>: {address, domain, page, owner, link}}}
+// ~/.config/anontun/relays.json, readable by you only: {last, relays: {<name>: {address, account, domain, page, owner, link}}}
 //   page   where its admin page is
 //   owner  the owner's password (anontun deploy made it here)      link  this computer's own link to open tunnels with
 import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs"
@@ -30,6 +30,8 @@ export async function ask(r, path = "", method = "GET", body) {
 const at = (r) => r.domain ? `https://${r.domain}` : r.address
 const add = async (r, name) => `${at(r)}/${(await ask(r, "/links", "POST", { name })).secret}`
 
+/** Forgets this computer's link, when the relay doesn't know it any more. */
+export const forgetLink = () => keep(saved().last, { link: undefined })
 /** This computer's link: the one it has, or a new one, named after it, where the owner's password is kept. */
 export async function myLink(name) {
   const s = saved(), key = name ?? s.last, r = s.relays[key]

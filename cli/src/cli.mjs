@@ -14,7 +14,7 @@
 
 import { startConnector } from "./connector.mjs"
 import { deploy } from "./deploy.mjs"
-import { admin, links, myLink } from "./relays.mjs"
+import { admin, forgetLink, links, myLink, relay } from "./relays.mjs"
 
 const args = process.argv.slice(2)
 if (args.length === 0 || args[0] === "-h" || args[0] === "--help") {
@@ -68,6 +68,7 @@ for (let i = 0; i < args.length; i++) {
 }
 
 // There is no shared relay: each person or team deploys their own (relay/). Where it was deployed from, nothing has to be set.
+const own = !relayBase
 relayBase ||= await myLink().catch(failed)
 if (!relayBase) {
   console.error(`anontun: no relay set. Either
@@ -88,6 +89,7 @@ else if (/^\d+$/.test(target)) originUrl = `http://localhost:${target}`
 else { console.error(`anontun: invalid target: ${target}`); process.exit(1) }
 
 startConnector({ relayBase, originUrl, transport, keepPath }).catch((e) => {
+  if (own && e?.status === 404 && relay()?.owner) { forgetLink(); console.error("anontun: this computer's access link was revoked. Run the command again to create a new one."); process.exit(1) }
   console.error("anontun:", e?.message ?? e)
   process.exit(1)
 })
