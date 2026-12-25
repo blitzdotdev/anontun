@@ -5,9 +5,9 @@ const plural = (n, w) => `${n} ${w}${n === 1 ? "" : "s"}`
 const ago = (t) => { const s = (Date.now() - t) / 1000; for (const [n, w] of [[86400, "day"], [3600, "hour"], [60, "minute"]]) if (s >= n) return `${plural(Math.floor(s / n), w)} ago`; return "just now" }
 
 async function api(path, method = "GET", body) {
-  const r = await fetch(`/admin/api${path}`, { method, ...(body && { body: JSON.stringify(body), headers: { "content-type": "application/json" } }) }).catch(() => { throw new Error("The relay can't be reached") })
+  const r = await fetch(`/admin/api${path}`, { method, ...(body && { body: JSON.stringify(body), headers: { "content-type": "application/json" } }) }).catch(() => { throw new Error("Can't reach the relay") })
   const x = await r.json().catch(() => ({}))
-  if (!r.ok) throw Object.assign(new Error(x.error?.message ?? `It failed: ${r.status}`), { status: r.status })
+  if (!r.ok) throw Object.assign(new Error(x.error?.message ?? `Something went wrong (${r.status})`), { status: r.status })
   return x
 }
 const show = (on) => { if ($("#in").hidden === on && $("#app").hidden === !on) return; $("#in").hidden = on; $("#app").hidden = $("#out").hidden = !on; if (!on) { $("#password").value = ""; $("#password").focus() } }
@@ -38,20 +38,19 @@ async function load(now = false) {
   // drawn again only when something is different, and not under a question that waits for an answer
   const key = JSON.stringify(x) + Math.floor(Date.now() / 60000); if (!now && (key === last || $(".sure"))) return; last = key
   const at = new Map(x.links.map((l) => [l.id, l]))
-  const open = x.tunnels.map((t) => t.token)
   $("#tunnels").replaceChildren(...x.tunnels.map((t) => {
     const { name = "", n = 0 } = at.get(t.link) ?? {}, [first, ...rest] = new URL(t.url).host.split("."), c = el("button", { type: "button", className: "icon", "aria-label": `Copy ${t.url}`, onclick: () => copy(c, t.url).catch(say) }, icon("copy"))
     return tinted(el("article", { className: "tunnel" },
-      el("div", { className: "show" }, picture(t.token, n, open), el("a", { className: "url", title: t.url, href: t.url, target: "_blank", rel: "noopener noreferrer" }, el("span", {}, first, el("i", { textContent: `.${rest.join(".")}` })), icon("arrow-up-right"))),
-      el("div", { className: "foot" }, el("div", {}, el("span", { className: "name", textContent: name }), el("span", { className: "label", title: new Date(t.opened).toLocaleString(), textContent: `Opened ${ago(t.opened)}` })), c, sure(() => el("button", { type: "button", className: "icon" }, icon("x")), "Close it", t.url, "Close", () => api(`/tunnels/${t.token}`, "DELETE")))), n)
+      el("div", { className: "show" }, picture(t, n), el("a", { className: "url", title: t.url, href: t.url, target: "_blank", rel: "noopener noreferrer" }, el("span", {}, first, el("i", { textContent: `.${rest.join(".")}` })), icon("arrow-up-right"))),
+      el("div", { className: "foot" }, el("div", {}, el("span", { className: "name", textContent: name }), el("span", { className: "label", title: new Date(t.opened).toLocaleString(), textContent: `Opened ${ago(t.opened)}` })), c, sure(() => el("button", { type: "button", className: "icon" }, icon("x")), "Close tunnel?", t.url, "Close", () => api(`/tunnels/${t.token}`, "DELETE")))), n)
   }))
-  if (!x.tunnels.length) $("#tunnels").append(el("div", { className: "none" }, el("h2", { textContent: "Nothing is open" }), el("p", { textContent: "A tunnel shows here for as long as this runs, on any computer that has a link:" }), el("code", { textContent: "npx anontun 3000" })))
+  if (!x.tunnels.length) $("#tunnels").append(el("div", { className: "none" }, el("h2", { textContent: "No active tunnels" }), el("p", { textContent: "To open one, run this on any computer with an access link:" }), el("code", { textContent: "npx anontun 3000" })))
   $("#links").replaceChildren(...x.links.map((l) => {
     const open = x.tunnels.filter((t) => t.link === l.id).length
-    return tinted(el("li", {}, badge(l.name), el("div", {}, el("span", { className: "name", textContent: l.name }), el("span", { className: "label", title: l.used ? new Date(l.used).toLocaleString() : undefined, textContent: open ? `${plural(open, "tunnel")} open` : l.used ? `Used ${ago(l.used)}` : "Never used" })),
-      sure(() => el("button", { type: "button", className: "small bare", textContent: "Remove" }), open ? `Remove, and close ${plural(open, "tunnel")}` : "Remove it", l.name, "Remove", () => { if ($("#made").dataset.of === l.id) forget(); return api(`/links/${l.id}`, "DELETE") })), l.n)
+    return tinted(el("li", {}, badge(l.name), el("div", {}, el("span", { className: "name", textContent: l.name }), el("span", { className: "label", title: l.used ? new Date(l.used).toLocaleString() : undefined, textContent: open ? plural(open, "active tunnel") : l.used ? `Last used ${ago(l.used)}` : "Never used" })),
+      sure(() => el("button", { type: "button", className: "small bare", textContent: "Revoke" }), open ? `Revoke and close ${plural(open, "tunnel")}?` : "Revoke link?", l.name, "Revoke", () => { if ($("#made").dataset.of === l.id) forget(); return api(`/links/${l.id}`, "DELETE") })), l.n)
   }))
-  if (!x.links.length) $("#links").append(el("li", { className: "empty", textContent: "No links yet, so nobody can open a tunnel" }))
+  if (!x.links.length) $("#links").append(el("li", { className: "empty", textContent: "No access links yet" }))
 }
 
 for (const h of document.querySelectorAll(".host")) h.textContent = location.host
@@ -67,7 +66,7 @@ $("#add").onsubmit = async (e) => {
   e.preventDefault(); const b = $("#add button"); b.disabled = true; say(null, "#taken")
   try {
     const l = await api("/links", "POST", { name: $("#whose").value })
-    $("#made h3").textContent = `A link for ${l.name}`; $("#made pre").textContent = `ANONTUN_RELAY=${location.origin}/${l.secret}`; $("#made").dataset.of = l.id; $("#made").hidden = false; $("#add").reset(); $("#copy").focus(); await load(true)
+    $("#made h3").textContent = `Access link for ${l.name}`; $("#made pre").textContent = `ANONTUN_RELAY=${location.origin}/${l.secret}`; $("#made").dataset.of = l.id; $("#made").hidden = false; $("#add").reset(); $("#copy").focus(); await load(true)
   } catch (e) { e.status === 401 ? say(e) : say(e, "#taken") } finally { b.disabled = false }
 }
 $("#copy").onclick = () => copy($("#copy"), $("#made pre").textContent).catch(() => getSelection().selectAllChildren($("#made pre")))

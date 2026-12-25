@@ -27,33 +27,32 @@ Once, on your own Cloudflare account (a free one will do; needs Node 22.19 or ne
 npx anontun deploy
 ```
 
-It signs you in, puts the relay on your account, and makes a password for you, its owner, which stays on this computer
+It signs you in, puts the relay on your account, and creates your admin password, which is saved on this computer
 (`~/.config/anontun/relays.json`). `npx anontun 3000` now works here.
 
 - `npx anontun@latest deploy` again brings the relay up to the latest version; the password and the links stay.
 - `--name <name>` for a second relay. Several Cloudflare accounts: it asks which (or set `CLOUDFLARE_ACCOUNT_ID`).
 
-From this repo instead: `npm install && npm run build && node cli/src/cli.mjs deploy`. A relay without an owner, open to anyone who has its
+From this repo instead: `npm install && npm run build && node cli/src/cli.mjs deploy`. A relay without an admin password, open to anyone who has its
 address, is `npx wrangler deploy` in `relay/` (the password is the Worker's `OWNER_PASSWORD`).
 
-### Links: who may open tunnels
+### Access links
 
-Only who has a link can. Make one for each person or place, so you can take one away without the others:
+Only people with an access link can open tunnels. Create one per person or device, so you can revoke them separately:
 
 ```bash
 npx anontun links add cloud sessions       # prints ANONTUN_RELAY=https://.../<secret>, once: set it there
-npx anontun links                          # who has one, when it was used, and which tunnels are open
-npx anontun links remove cloud sessions    # it opens nothing any more, and its tunnels close
+npx anontun links                          # list access links and active tunnels
+npx anontun links revoke cloud sessions    # revoke it and close its tunnels
 ```
 
-**A link is a secret**: keep it like a password, not in a repo. Tunnel URLs never show it, and without one everything but the tunnels
+**An access link is a secret**: treat it like a password and keep it out of repos. Tunnel URLs never show it, and without one everything but the tunnels
 themselves is a 404. The tunnels are public: anyone with a tunnel's URL reaches the port behind it.
 
-On a domain of your own (below) there is a page for this too, at `https://tunnel.example.com/admin`: `npx anontun admin` says where, and shows the password
-to sign in with. Not on workers.dev: tunnels there have the relay's own address, so a page that comes through one could act as you.
+On a domain of your own (below) there is also an admin page, at `https://tunnel.example.com/admin`: `npx anontun admin` shows its address and password. Not on workers.dev: tunnels there have the relay's own address, so a page that comes through one could act as you.
 
 The list is in the relay: in the SQLite storage of a Durable Object, on your account. Of a link it has the name, a hash, and when it was made and used.
-The password opens no tunnels, and a link manages nothing. If the password leaked: `npx anontun deploy --new-password`; it ends every sign-in, the links stay.
+The admin password can't open tunnels, and an access link can't manage anything. If the password leaks, run `npx anontun deploy --new-password`: it signs everyone out, and access links keep working.
 
 ### On a domain of your own
 
@@ -78,12 +77,12 @@ you are asked, in a script it is refused.
 ```bash
 npm install
 npm test                                   # boots wrangler dev + an origin + the CLI, ~90 s
-RELAY=https://your-relay npm test          # same suite against a deployed relay (a link of it, if it has an owner)
+RELAY=https://your-relay npm test          # same suite against a deployed relay (with an access link, if it has an admin password)
 ```
 
 ## Use the CLI
 
-The CLI takes a link from `--relay`, else `ANONTUN_RELAY`; where the relay was deployed from it makes its own. Without one it says how to get one.
+The CLI takes the access link from `--relay`, else `ANONTUN_RELAY`. On the computer the relay was deployed from it creates its own.
 
 ```bash
 npx anontun 3000

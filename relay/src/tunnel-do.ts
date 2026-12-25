@@ -64,7 +64,7 @@ export class TunnelDO extends Server<Env> {
   }
   private listed(req: Request, token: string, url: string, transport: string): void {
     this.link = req.headers.get("x-anontun-link") ?? ""
-    if (this.link) this.ctx.waitUntil(this.links.opened(token, this.link, url, transport).then((ok) => { if (!ok) this.end("its link was removed") }))
+    if (this.link) this.ctx.waitUntil(this.links.opened(token, this.link, url, transport).then((ok) => { if (!ok) this.end("its access link was revoked") }))
   }
 
   // ── WS upgrade lifecycle (both connector and public side) ──────

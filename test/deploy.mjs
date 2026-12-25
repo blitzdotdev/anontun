@@ -66,7 +66,7 @@ try {
   // the first time: a Worker with an owner's password from the start, kept here and not printed where a machine reads
   let r = await run(["deploy"]); assert.equal(r.code, 0, r.out)
   const w = workers.get("acc1/anontun"), owner = w.secrets.OWNER_PASSWORD, address = "https://anontun.someone.workers.dev"
-  assert.match(owner, /^[0-9a-f]{48}$/); assert.deepEqual(kept(), { last: "anontun", relays: { anontun: { address, owner } } }); assert.equal(statSync(file).mode & 0o777, 0o600); assert.ok(!r.out.includes(owner)); assert.match(r.out, /doesn't answer yet/)
+  assert.match(owner, /^[0-9a-f]{48}$/); assert.deepEqual(kept(), { last: "anontun", relays: { anontun: { address, owner } } }); assert.equal(statSync(file).mode & 0o777, 0o600); assert.ok(!r.out.includes(owner)); assert.match(r.out, /isn't reachable yet/)
   assert.deepEqual(w.metadata.migrations, { new_tag: "v2", steps: [{ new_sqlite_classes: ["TunnelDO"] }, { new_sqlite_classes: ["LinksDO"] }] }); assert.notEqual(w.metadata.observability?.enabled, true); pass("one command, a password for its owner from the start")
 
   // again: the new version, the same password; nothing is migrated twice; and it answers now, so this computer gets its link

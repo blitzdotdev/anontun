@@ -46,7 +46,7 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
 }
 
 function ended(why) {
-  console.error(`anontun: the tunnel is closed: ${why || "the relay's owner closed it"}`)
+  console.error(`anontun: the tunnel is closed: ${why || "the relay's admin closed it"}`)
   process.exit(1)
 }
 

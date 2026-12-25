@@ -8,11 +8,11 @@ npx anontun 3000
 #   https://anontun.you.workers.dev/t/Q7R5X2KMABCD/  → http://localhost:3000
 ```
 
-Anywhere else, or for someone else, it takes a link of its own. A link is a secret; take it away and it opens nothing any more:
+For another computer or person, create an access link. It is a secret, and you can revoke it at any time:
 
 ```bash
 npx anontun links add cloud sessions     # prints ANONTUN_RELAY=https://…/<secret>: set it there
-npx anontun links remove cloud sessions
+npx anontun links revoke cloud sessions
 ```
 
 More: [github.com/blitzdotdev/anontun](https://github.com/blitzdotdev/anontun#deploy-the-relay) and [anontun.aisocket.dev](https://anontun.aisocket.dev).

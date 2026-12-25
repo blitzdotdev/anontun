@@ -1,4 +1,5 @@
-// The picture on a tunnel's card: one of four, drawn from the tunnel's own name in the colour of its link, for the light page and the dark one.
+// The picture on a tunnel's card. Which of the four it is follows from the tunnel's number (links.ts), how it is drawn from its token, and
+// the colour from its link: so it is the same after a reload, and on every computer, for as long as the tunnel lives.
 const chance = (t) => { let a = 2166136261; for (const c of t) a = Math.imul(a ^ c.charCodeAt(0), 16777619); return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let x = Math.imul(a ^ a >>> 15, 1 | a); x = x + Math.imul(x ^ x >>> 7, 61 | x) ^ x; return ((x ^ x >>> 14) >>> 0) / 4294967296 } }
 const c = (h, s, l, a = 1) => `hsl(${h} ${s}% ${l}% / ${a})`, W = 340, H = 190, svg = (b) => `<svg viewBox="0 0 ${W} ${H}" aria-hidden="true" preserveAspectRatio="xMidYMid slice">${b}</svg>`, mix = (a, b, t) => a + (b - a) * t
 const arch = (x, y, w, h) => `M${x - w / 2} ${y}V${y - h + w / 2}A${w / 2} ${w / 2} 0 0 1 ${x + w / 2} ${y - h + w / 2}V${y}Z`
@@ -26,13 +27,6 @@ const DRAW = {
     for (let y = 0; y < 10; y++) for (let x = 0; x < 17; x++) { const d = Math.hypot((x - 8) / 8, (y - 4) / 5), v = r(); if (v > .32 + d * .2) continue; const k = r(); b += `<rect x="${x * g + 1}" y="${y * g - 4}" width="${g - 2.5}" height="${g - 2.5}" rx="4.5" fill="${dark ? c(h + (k - .5) * 34, 72, mix(26, 62, k)) : c(h + (k - .5) * 30, 80, mix(88, 66, k))}"/>` }
     return svg(b) },
 }
-/** Each kind as often as the others, and a tunnel keeps its own for as long as the page is open. */
-const kinds = new Map()
-function kindOf(token, open) {
-  for (const k of kinds.keys()) if (!open.includes(k)) kinds.delete(k)
-  if (!kinds.has(token)) { const all = Object.keys(DRAW), used = (k) => [...kinds.values()].filter((x) => x === k).length, least = Math.min(...all.map(used)), free = all.filter((k) => used(k) === least); kinds.set(token, free[Math.floor(chance(token)() * free.length)]) }
-  return kinds.get(token)
-}
 const HUES = [216, 256, 38, 158, 12] // of --i0 to --i4 in style.css
 const night = matchMedia("(prefers-color-scheme: dark)")
-const picture = (token, n, open) => { const e = document.createElement("template"); e.innerHTML = DRAW[kindOf(token, open)](token, HUES[n % 5], night.matches, `art-${token}`); return e.content.firstChild }
+const picture = ({ token, n: which }, n) => { const e = document.createElement("template"); e.innerHTML = Object.values(DRAW)[(which - 1) % 4](token, HUES[n % 5], night.matches, `art-${token}`); return e.content.firstChild }

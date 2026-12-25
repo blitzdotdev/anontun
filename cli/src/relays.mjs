@@ -22,7 +22,7 @@ export async function ask(r, path = "", method = "GET", body) {
   const res = await fetch(`${r.address}/admin/api${path}`, { method, headers: { authorization: `Bearer ${r.owner}`, ...(body && { "content-type": "application/json" }) }, body: body && JSON.stringify(body), signal: AbortSignal.timeout(20_000) })
     .catch((e) => { throw new Error(`${r.address} can't be reached (${e.cause?.message ?? e.message})`) })
   const x = await res.json().catch(() => ({}))
-  if (!res.ok) throw Object.assign(new Error(res.status === 401 ? "the owner's password kept here is not this relay's any more: npx anontun deploy --new-password makes a new one" : x.error?.message ?? `the relay answered ${res.status}`), { status: res.status })
+  if (!res.ok) throw Object.assign(new Error(res.status === 401 ? "the admin password saved on this computer is no longer valid. To set a new one: npx anontun deploy --new-password" : x.error?.message ?? `the relay answered ${res.status}`), { status: res.status })
   return x
 }
 /** The address its links start with: its domain, once it has one. */
@@ -36,12 +36,12 @@ export async function myLink(name) {
   for (let n = 1; ; n++) try { const link = await add(r, `${hostname().split(".")[0]}${n > 1 ? ` ${n}` : ""}`); keep(key, { link }); return link } catch (e) { if (e.status !== 409 || n === 20) throw e }
 }
 
-const ago = (t) => { if (!t) return "never"; const s = (Date.now() - t) / 1000; for (const [n, w] of [[86400, "day"], [3600, "hour"], [60, "minute"]]) if (s >= n) { const x = Math.floor(s / n); return `${x} ${w}${x === 1 ? "" : "s"} ago` } return "just now" }
+const ago = (t) => { const s = (Date.now() - t) / 1000; for (const [n, w] of [[86400, "day"], [3600, "hour"], [60, "minute"]]) if (s >= n) { const x = Math.floor(s / n); return `${x} ${w}${x === 1 ? "" : "s"} ago` } return "just now" }
 /** Whose relay it is: a verb of the owner's needs the password. */
 function mine(name) {
   const r = relay(name)
-  if (!r) throw new Error(name ? `no relay ${name} is known on this computer` : "no relay was deployed from this computer (npx anontun deploy)")
-  if (!r.owner) throw new Error("its owner's password isn't known on this computer: npx anontun deploy --new-password makes a new one")
+  if (!r) throw new Error(name ? `no relay named ${name} on this computer` : "no relay has been deployed from this computer (npx anontun deploy)")
+  if (!r.owner) throw new Error("the admin password isn't saved on this computer. To set a new one: npx anontun deploy --new-password")
   return r
 }
 
@@ -50,21 +50,21 @@ export async function links(args) {
   const [verb = "list", ...rest] = args, who = rest.join(" "), r = mine(name), all = await ask(r)
   if (verb === "list") {
     const wide = Math.max(4, ...all.links.map((l) => l.name.length))
-    console.log(all.links.length ? all.links.map((l) => `${l.name.padEnd(wide)}   used ${ago(l.used)}`).join("\n") : "No links yet: npx anontun links add <whose it is>")
-    for (const t of all.tunnels) console.log(`\nopen: ${t.url}\n      ${all.links.find((l) => l.id === t.link)?.name ?? ""}, opened ${ago(t.opened)}`)
+    console.log(all.links.length ? all.links.map((l) => `${l.name.padEnd(wide)}   ${l.used ? `last used ${ago(l.used)}` : "never used"}`).join("\n") : "No access links yet. To create one: npx anontun links add <name>")
+    for (const t of all.tunnels) console.log(`\nactive: ${t.url}\n        ${all.links.find((l) => l.id === t.link)?.name ?? ""}, opened ${ago(t.opened)}`)
   } else if (verb === "add") {
-    if (!who) throw new Error('links add <whose it is>, like "Sam" or "cloud sessions"')
+    if (!who) throw new Error('a name is needed: npx anontun links add <name>, e.g. "Sam\'s laptop"')
     const link = await add(r, who)
-    console.log(`A link for ${who}. It isn't shown again; keep it like a password:\n\n  ANONTUN_RELAY=${link}\n`)
-  } else if (verb === "remove") {
-    const l = all.links.find((l) => l.name.toLowerCase() === who.toLowerCase()); if (!l) throw new Error(`no link is named ${who || "that"} (npx anontun links)`)
+    console.log(`Access link for ${who}. Copy it now, you won't be able to see it again. Keep it secret, like a password:\n\n  ANONTUN_RELAY=${link}\n`)
+  } else if (verb === "revoke" || verb === "remove") {
+    const l = all.links.find((l) => l.name.toLowerCase() === who.toLowerCase()); if (!l) throw new Error(`no access link named "${who}" (npx anontun links lists them)`)
     const n = all.tunnels.filter((t) => t.link === l.id).length
-    await ask(r, `/links/${l.id}`, "DELETE"); console.log(`${l.name}'s link opens nothing any more${n ? `, and ${n === 1 ? "its tunnel is" : `its ${n} tunnels are`} closed` : ""}.`)
-  } else throw new Error(`links has no ${verb} (links, links add <whose>, links remove <whose>)`)
+    await ask(r, `/links/${l.id}`, "DELETE"); console.log(`Revoked the access link for ${l.name}${n ? ` and closed ${n} tunnel${n === 1 ? "" : "s"}` : ""}.`)
+  } else throw new Error(`unknown command: links ${verb} (links, links add <name>, links revoke <name>)`)
 }
 
 export async function admin(args) {
   const i = args.indexOf("--name"), r = mine(i >= 0 ? args[i + 1] : undefined)
-  if (!r.page) return console.log("This relay has no page: it needs a domain, where each tunnel has a name of its own (npx anontun deploy --domain tunnel.example.com).\nUntil then: npx anontun links")
-  console.log(`https://${r.domain}/admin\n\n${process.stdout.isTTY ? `The owner's password: ${r.owner}` : `The owner's password is a secret, so it isn't printed here: it is in ${FILE}`}`)
+  if (!r.page) return console.log("The admin page needs a custom domain with a subdomain for each tunnel: npx anontun deploy --domain tunnel.example.com\nUntil then, use: npx anontun links")
+  console.log(`https://${r.domain}/admin\n\n${process.stdout.isTTY ? `Admin password: ${r.owner}` : `The admin password isn't printed outside a terminal. It is saved in ${FILE}`}`)
 }

@@ -28,20 +28,20 @@ Usage:
   anontun --keep-path <port>             # forward /t/<token>/... unstripped (apps served under that base)
 
 Env:
-  ANONTUN_RELAY      your relay's link (or --relay); on the computer that ran
-                     anontun deploy it is remembered
+  ANONTUN_RELAY      your access link (or --relay); not needed on the computer
+                     that ran anontun deploy
   ANONTUN_KEEP_PATH  1 = same as --keep-path
 
 anontun deploy:
-  --domain <name>    on a domain of yours, like tunnel.example.com: its link is there,
-                     and each tunnel gets a name of its own under it
+  --domain <name>    use a custom domain, like tunnel.example.com; each tunnel
+                     gets its own subdomain
   --name <name>      the Worker's name (anontun), for a second relay
-  --new-password     a new password for its owner; the links stay
+  --new-password     set a new admin password; access links keep working
 
-anontun links                            # who may open tunnels, and which are open
-anontun links add <whose it is>          # a link for a person or a place; shown once
-anontun links remove <whose it is>       # it opens nothing any more, its tunnels close
-anontun admin                            # the same on a page: its address and password
+anontun links                            # list access links and active tunnels
+anontun links add <name>                 # create an access link; shown once
+anontun links revoke <name>              # revoke it and close its tunnels
+anontun admin                            # show the admin page's address and password
 
 The relay connection is a WebSocket; behind a proxy that refuses the upgrade
 the CLI falls back to plain HTTPS (SSE + POST) on its own. HTTPS_PROXY and
@@ -72,7 +72,7 @@ relayBase ||= await myLink().catch(failed)
 if (!relayBase) {
   console.error(`anontun: no relay set. Either
   npx anontun deploy                    puts one on your own Cloudflare account (free), once
-  ANONTUN_RELAY=<link> npx anontun ${positional[0] ?? "<port>"}   uses one someone gave you the link of`)
+  ANONTUN_RELAY=<link> npx anontun ${positional[0] ?? "<port>"}   uses the access link someone gave you`)
   process.exit(1)
 }
 

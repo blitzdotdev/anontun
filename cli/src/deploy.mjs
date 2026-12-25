@@ -143,7 +143,7 @@ export async function deploy(args) {
     const there = await wrangler(["secret", "list", "--name", name, "--format", "json"], dir, { quiet: true, env })
     const exists = there.code === 0, owned = exists && /"OWNER_PASSWORD"/.test(there.out)
     if (!exists && !/10007|not found|does not exist/i.test(there.out + there.err)) throw new Error(`Cloudflare didn't say whether there is a Worker ${name}:\n${(there.out + there.err).trim().split("\n").slice(-6).join("\n")}`)
-    if (exists && !owned && !newPassword && !/"RELAY_SECRET"/.test(there.out)) throw new Error(`there is a Worker called ${name} on this account already, without an owner's password. If it is your relay from before, --new-password gives it one; else choose another --name`)
+    if (exists && !owned && !newPassword && !/"RELAY_SECRET"/.test(there.out)) throw new Error(`there is a Worker called ${name} on this account already, without an admin password. If it is your earlier relay, --new-password sets one; otherwise choose another --name`)
 
     const owner = owned && !newPassword ? null : randomBytes(24).toString("hex")
     if (owner) writeFileSync(join(dir, ".owner"), `OWNER_PASSWORD=${owner}\n`, { mode: 0o600 })
@@ -155,7 +155,7 @@ export async function deploy(args) {
     else throw new Error("it is deployed, but Cloudflare gave it no workers.dev address: turn that on for it in the dashboard, then run this again with --new-password")
 
     // the one thing that must not be: a relay anyone can open tunnels on
-    if (await open(address)) throw new Error(`the relay at ${address} is open to anyone: it has no owner's password. Run this again with --new-password`)
+    if (await open(address)) throw new Error(`the relay at ${address} is open to anyone: it has no admin password. Run this again with --new-password`)
 
     // names for the tunnels only once they work: the relay gives them out from the moment it is told to
     let is = null
@@ -171,10 +171,10 @@ export async function deploy(args) {
     const tunnels = !domain ? "" : page ? `\nTunnels are https://<token>.${domain}/\n`
       : `\nTunnels are https://${domain}/t/<token>/ for now. For https://<token>.${domain}/: ${is === "no record" ? `add the DNS record  A  *.${domain}  192.0.2.1  proxied, then` : "it doesn't answer yet (its certificate takes a while):"} run this again.\n`
     console.log(`\nYour relay is ${exists ? "up to date" : "up"}: ${domain ? `https://${domain}` : address}\n${tunnels}${link ? "\nOn this computer:\n\n  npx anontun 3000\n" : ""}
-Anywhere else, or for someone else, it takes a link of its own:
+For another computer or person, create an access link:
 
-  npx anontun links add <whose it is>
-${page ? `\nLinks and open tunnels are at https://${domain}/admin too. npx anontun admin shows the password for it.\n` : ""}`)
-    if (!link) console.log(relay(name).owner ? "The relay doesn't answer yet; a new address can take a few minutes. Then the lines above work." : `Its owner's password isn't known on this computer, so it can't make links from here: --new-password makes a new one (kept in ${FILE}).`)
+  npx anontun links add <name>
+${page ? `\nAdmin page: https://${domain}/admin (npx anontun admin shows the password)\n` : ""}`)
+    if (!link) console.log(relay(name).owner ? "The relay isn't reachable yet; a new address can take a few minutes. After that, the commands above will work." : `The admin password isn't saved on this computer, so you can't create access links from here. --new-password sets a new one (saved in ${FILE}).`)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 }

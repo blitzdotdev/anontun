@@ -45,19 +45,19 @@ export async function admin(req: Request, env: Env, password: string, hasPage: b
     if (req.method !== "GET" && req.headers.get("origin") !== url.origin) return no("forbidden", "not from this page", 403)
     if (path === "/admin/api/session" && req.method === "POST") {
       const { password: given } = await body(req)
-      if (typeof given !== "string" || !await same(given.trim(), password)) return no("unauthorized", "That is not the owner's password", 401)
+      if (typeof given !== "string" || !await same(given.trim(), password)) return no("unauthorized", "Incorrect password", 401)
       return json({}, 200, { "set-cookie": `${COOKIE}=${await sign(Date.now() + DAYS * 86400_000, password)}; Path=/; Max-Age=${DAYS * 86400}; HttpOnly; Secure; SameSite=Strict` })
     }
     if (path === "/admin/api/session" && req.method === "DELETE") return json({}, 200, { "set-cookie": `${COOKIE}=; Path=/; Max-Age=0; HttpOnly; Secure; SameSite=Strict` })
-    if (!await signedIn(req, password)) return no("unauthorized", "sign in first", 401)
-  } else if (!await same(bearer, password)) return no("unauthorized", "That is not the owner's password", 401)
+    if (!await signedIn(req, password)) return no("unauthorized", "not signed in", 401)
+  } else if (!await same(bearer, password)) return no("unauthorized", "Incorrect password", 401)
 
   if (path === "/admin/api" && req.method === "GET") return json(await links.list())
   if (path === "/admin/api/links" && req.method === "POST") {
     const { name: n } = await body(req), name = typeof n === "string" ? n.trim().replace(/\s+/g, " ") : ""
-    if (!name || name.length > 60) return no("bad_request", "A name, of 60 letters at most", 400)
+    if (!name || name.length > 60) return no("bad_request", "Enter a name of up to 60 characters", 400)
     const secret = hex(crypto.getRandomValues(new Uint8Array(24))), link = await links.add(name, await sha256(secret))
-    return link ? json({ ...link, secret }) : no("conflict", `There is a link named ${name} already`, 409)
+    return link ? json({ ...link, secret }) : no("conflict", `A link named "${name}" already exists`, 409)
   }
   const [, what, id] = /^\/admin\/api\/(links|tunnels)\/([\w-]+)$/.exec(path) ?? []
   if (what && req.method === "DELETE") {
