@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Deploy anontun</title>
+<meta name="description" content="Put your own tunnel relay on your Cloudflare account, without a terminal.">
+<link rel="icon" href="{{icon}}">
+<link rel="stylesheet" href="/deploy/style.css">
+</head>
+<body>
+<header><div class="wide"><a class="logo" href="/">{{mark}}anontun</a><a class="text" href="https://github.com/blitzdotdev/anontun">GitHub</a></div></header>
+<main class="wide" id="deploy">
+  <div>
+    <h1>Your own tunnels,<br>on your Cloudflare account</h1>
+    <p class="lead">Share what runs on your computer at a public address. The relay behind it is yours, and a free Cloudflare account is enough.</p>
+    <ul class="points">
+      <li>{{icon:check}}No terminal needed to set it up</li>
+      <li>{{icon:check}}You choose who can open tunnels</li>
+      <li>{{icon:check}}Your Cloudflare access is used once, for this, and never stored</li>
+    </ul>
+  </div>
+
+  <section class="card" aria-live="polite">
+    <p class="wrong" role="alert" id="wrong" hidden></p>
+
+    <form id="start" hidden>
+      <h2>Where should it be?</h2>
+      <div class="pick">
+        <label><input type="radio" name="where" value="domain" checked><span><b>On my domain</b><span>Best for most apps. The domain has to be on your Cloudflare account.</span></span></label>
+        <label><input type="radio" name="where" value="free"><span><b>At a free address</b><span>On workers.dev. You can add a domain later.</span></span></label>
+      </div>
+      <button class="main">Continue with Cloudflare{{icon:arrow-up-right}}</button>
+      <p class="note" id="asks"></p>
+    </form>
+
+    <form id="choose" hidden>
+      <h2>Check the details</h2>
+      <div id="q-account"><label class="label" for="account">Cloudflare account</label><div class="field"><select id="account"></select></div></div>
+      <div id="q-domain"><label class="label" for="sub">Address</label><div class="field both"><input id="sub" value="tunnel" autocomplete="off" autocapitalize="off" spellcheck="false"><i>.</i><select id="zone" aria-label="Domain"></select></div><p class="note">The admin page will be here, and each tunnel at a name under it.</p></div>
+      <div id="q-own"><label class="label" for="own">Choose your free address</label><div class="field both"><input id="own" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="your-name"><i>.workers.dev</i></div><p class="note">Your account doesn't have one yet. All your Workers will share it.</p></div>
+      <div id="q-name"><label class="label" for="name">Worker name</label><div class="field"><input id="name" value="anontun" autocomplete="off" autocapitalize="off" spellcheck="false"></div></div>
+      <button class="main">Deploy</button>
+    </form>
+
+    <div id="work" hidden>
+      <h2 id="title">Deploying</h2>
+      <ol id="steps"></ol>
+      <div id="secret" hidden>
+        <label class="label" for="password">Admin password</label>
+        <div class="field"><input id="password" type="text" readonly><button type="button" class="icon" id="copy" aria-label="Copy the password">{{icon:copy}}</button></div>
+        <p class="note">Save it now. You won't be able to see it again.</p>
+      </div>
+      <p class="note" id="same" hidden>This relay was already there. It is up to date now, and its admin password is unchanged. <button type="button" class="link" id="renew">Set a new password</button></p>
+      <a class="main" id="open" target="_blank" rel="noopener" hidden><span>Open the admin page</span>{{icon:arrow-up-right}}</a>
+      <button type="button" class="main" id="again" hidden>Try again</button>
+      <p class="note" id="next" hidden>Next, create an access link there for each computer, then run <code>npx anontun 3000</code> on it.</p>
+    </div>
+
+    <div id="soon" hidden>
+      <h2>Deploy from a terminal</h2>
+      <p class="note">With Node 22.19 or newer, this signs you in to Cloudflare and does the rest:</p>
+      <pre>npx anontun deploy</pre>
+    </div>
+  </section>
+</main>
+<div id="icons" hidden>{{icon:check}}</div>
+<script type="module" src="/deploy/deploy.js"></script>
+</body>
+</html>

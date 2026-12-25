@@ -7,3 +7,5 @@ cli/relay/
 .env
 .env.local
 .DS_Store
+site/public/deploy/
+site/public/relay/

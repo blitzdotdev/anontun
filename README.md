@@ -30,6 +30,8 @@ npx anontun deploy
 It signs you in, puts the relay on your account, and creates your admin password, which is saved on this computer
 (`~/.config/anontun/relays.json`). `npx anontun 3000` now works here.
 
+Without a terminal: `/deploy/` on the website does the same from a browser, signed in to your Cloudflare account.
+
 - `npx anontun@latest deploy` again brings the relay up to the latest version; the password and the links stay.
 - `--name <name>` for a second relay. Several Cloudflare accounts: it asks which (or set `CLOUDFLARE_ACCOUNT_ID`).
 

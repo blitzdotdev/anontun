@@ -55,6 +55,7 @@ export class AdminPage extends WorkerEntrypoint<Env> {
   override fetch(req: Request): Response | Promise<Response> {
     if (!this.env.OWNER_PASSWORD) return jsonError("not_found", "no route", 404)
     const url = new URL(req.url)
+    if (url.pathname !== "/" && !/^\/admin(\/|$)/.test(url.pathname)) return jsonError("not_found", "no route", 404)
     // <name>-admin.<account>.workers.dev is the page of <name>.<account>.workers.dev, where links have to go
     const relay = url.origin.replace(/^(https?:\/\/[^.]+)-admin(?=\.)/, "$1")
     return url.pathname === "/" ? Response.redirect(`${url.origin}/admin`, 302) : admin(req, this.env, this.env.OWNER_PASSWORD, true, relay)
@@ -188,10 +189,11 @@ export default {
   },
 } satisfies ExportedHandler<Env>
 
+// (any page may read these: the website's deploy page asks a new relay whether it answers yet)
 function jsonError(code: string, message: string, status: number): Response {
   return new Response(JSON.stringify({ error: { code, message } }), {
     status,
-    headers: { "content-type": "application/json; charset=utf-8" },
+    headers: { "content-type": "application/json; charset=utf-8", "access-control-allow-origin": "*" },
   })
 }
 
