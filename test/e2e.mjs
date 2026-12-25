@@ -5,7 +5,7 @@
 //   RELAY=https://tunnel.example.com node test/e2e.mjs   # against a deployed relay
 //
 // Env:
-//   RELAY         relay base URL, with its secret if it has one (https://host/<secret>);
+//   RELAY         relay base URL, or a link of one that has an owner (https://host/<secret>);
 //                 when unset, wrangler dev is started locally
 //   TUNNEL_HOST   host suffix for host-based URLs (default tunnel.test locally;
 //                 set it to the deployed value, e.g. tunnel.ijewel.info)
@@ -20,8 +20,6 @@
 // Plus, sse only: reconnect after the stream is cut, same URL keeps working.
 // Plus, host-based routing: <token>.<TUNNEL_HOST> serves the same tunnel with
 // the path untouched.
-// Plus, a relay with RELAY_SECRET: tunnels open only through the secret link, and
-// neither the public URL nor the origin ever sees it.
 
 import { spawn } from "node:child_process"
 import fs from "node:fs"
@@ -110,7 +108,7 @@ const relays = new Set()
 // npx starts wrangler, which starts workerd: end the whole group, however the test ends.
 process.on("exit", () => { for (const p of relays) try { process.kill(-p.pid, "SIGKILL") } catch {} })
 for (const s of ["SIGINT", "SIGTERM"]) process.on(s, () => process.exit(1))
-async function startRelay(vars, base = "") {
+async function startRelay(vars) {
   const port = await freePort()
   // WRANGLER_DEV_ARGS: extra flags, e.g. "--env test" where the deploy config
   // carries routes (wrangler dev rewrites every request's host to the route's
@@ -121,7 +119,7 @@ async function startRelay(vars, base = "") {
   relays.add(p)
   pipeOut(p, "wrangler")
   const url = `http://127.0.0.1:${port}`
-  await waitFor(async () => { try { const r = await fetch(`${url}${base}/_health`); return r.ok } catch { return false } }, 90_000, "wrangler dev")
+  await waitFor(async () => { try { const r = await fetch(`${url}/_health`); return r.ok } catch { return false } }, 90_000, "wrangler dev")
   return url
 }
 // relay: where the public tunnels are. link: what the CLI is given (with the secret, if any).
@@ -374,35 +372,6 @@ if (!process.env.RELAY && relayUrl.protocol === "http:") {
   check("unknown tunnel → 503", r.status === 503, `${r.status}`)
   const r2 = await request(`${relay}/t/not-a-token/`)
   check("bad token → 404", r2.status === 404, `${r2.status}`)
-}
-
-// 5. a relay with a secret link (its own local relay)
-if (!process.env.RELAY) {
-  console.log("\n== secret link ==")
-  const secret = "s3cretLinkForTheTest0123456789"
-  const url = await startRelay({ RELAY_SECRET: secret }, `/${secret}`)
-  const status = async (path, opts) => (await request(`${url}${path}`, opts)).status
-  const upgrade = (path) => new Promise((done) => {
-    const ws = new WebSocket(`${url.replace(/^http/, "ws")}${path}`)
-    ws.on("open", () => { ws.terminate(); done("opened") }); ws.on("unexpected-response", (_, r) => { done(r.statusCode); ws.terminate() }); ws.on("error", () => {})
-  })
-  const closed = []
-  for (const path of ["/", "/_health", "/_connect/sse", "/wrong/_connect/sse", `/${secret}x/_connect/sse`, `/${secret.toLowerCase()}/_connect/sse`, `//${secret}/_connect/sse`, "/t/../_connect/sse"]) closed.push(await status(path))
-  closed.push(await status("/_respond/zzzzzzzzzzzz", { method: "POST", body: "{}" }), await upgrade("/_connect"), await upgrade("/wrong/_connect"))
-  check("secret link: everything but tunnels is 404 without it", closed.every((s) => s === 404), closed.join(" "))
-  const bad = startConnector(url)
-  const code = await new Promise((r) => bad.on("exit", r))
-  check("secret link: the CLI without it stops and says so", code === 1 && /relay answered 404/.test(bad._out), bad._out.trim().split("\n").at(-1))
-  for (const transport of ["ws", "sse"]) {
-    const c = startConnector(`${url}/${secret}`, [], { ANONTUN_TRANSPORT: transport })
-    const pub = await c.url()
-    check(`secret link: ${transport} opens a tunnel whose URL doesn't show it`, pub.startsWith(`${url}/t/`) && !pub.includes(secret), pub)
-    const r = await request(`${pub}echo?q=1`, { method: "POST", body: "hello" })
-    check(`secret link: ${transport} serves, and the origin doesn't see it`, r.status === 200 && JSON.parse(r.body).path === "/echo?q=1" && !r.body.includes(secret), `${r.status}`)
-    const w = await wsEcho(pub.replace(/^http/, "ws") + "ws/x")
-    check(`secret link: ${transport} public WS`, w.open && w.text === "text-echo", w.error ?? "")
-    c.kill("SIGTERM"); await sleep(500)
-  }
 }
 
 // ── summary ────────────────────────────────────────────────────

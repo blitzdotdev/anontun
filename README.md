@@ -27,23 +27,33 @@ Once, on your own Cloudflare account (a free one will do; needs Node 22.19 or ne
 npx anontun deploy
 ```
 
-It signs you in, puts the relay on your account, and remembers its link, so on this computer `npx anontun 3000` now works.
-It prints the link too, for anywhere else: another computer, a CI job, your agents' environment settings.
+It signs you in, puts the relay on your account, and makes a password for you, its owner, which stays on this computer
+(`~/.config/anontun/relays.json`). `npx anontun 3000` now works here.
 
-```bash
-export ANONTUN_RELAY=https://anontun.YOURNAME.workers.dev/<secret>
-```
-
-**The link is a secret**: who has it can open tunnels on your account. Keep it like a password, not in a repo. Tunnel URLs
-never show it, and without it everything but the tunnels themselves is a 404. The tunnels are public: anyone with a tunnel's URL
-reaches the port behind it.
-
-- `npx anontun@latest deploy` again brings the relay up to the latest version; the link stays.
-- `npx anontun deploy --new-link` makes a new one, if the old one leaked: it opens nothing any more.
+- `npx anontun@latest deploy` again brings the relay up to the latest version; the password and the links stay.
 - `--name <name>` for a second relay. Several Cloudflare accounts: it asks which (or set `CLOUDFLARE_ACCOUNT_ID`).
 
-From this repo instead: `npm install && npm run build && node cli/src/cli.mjs deploy`. A relay without a secret, open to anyone who has its
-address, is `npx wrangler deploy` in `relay/` (the secret is the Worker's `RELAY_SECRET`).
+From this repo instead: `npm install && npm run build && node cli/src/cli.mjs deploy`. A relay without an owner, open to anyone who has its
+address, is `npx wrangler deploy` in `relay/` (the password is the Worker's `OWNER_PASSWORD`).
+
+### Links: who may open tunnels
+
+Only who has a link can. Make one for each person or place, so you can take one away without the others:
+
+```bash
+npx anontun links add cloud sessions       # prints ANONTUN_RELAY=https://.../<secret>, once: set it there
+npx anontun links                          # who has one, when it was used, and which tunnels are open
+npx anontun links remove cloud sessions    # it opens nothing any more, and its tunnels close
+```
+
+**A link is a secret**: keep it like a password, not in a repo. Tunnel URLs never show it, and without one everything but the tunnels
+themselves is a 404. The tunnels are public: anyone with a tunnel's URL reaches the port behind it.
+
+On a domain of your own (below) there is a page for this too, at `https://tunnel.example.com/admin`: `npx anontun admin` says where, and shows the password
+to sign in with. Not on workers.dev: tunnels there have the relay's own address, so a page that comes through one could act as you.
+
+The list is in the relay: in the SQLite storage of a Durable Object, on your account. Of a link it has the name, a hash, and when it was made and used.
+The password opens no tunnels, and a link manages nothing. If the password leaked: `npx anontun deploy --new-password`; it ends every sign-in, the links stay.
 
 ### On a domain of your own
 
@@ -51,7 +61,7 @@ address, is `npx wrangler deploy` in `relay/` (the secret is the Worker's `RELAY
 npx anontun deploy --domain tunnel.example.com
 ```
 
-The domain (`example.com`) has to be on the same Cloudflare account. Your link is then `https://tunnel.example.com/<secret>`, and each tunnel gets
+The domain (`example.com`) has to be on the same Cloudflare account. Links are then `https://tunnel.example.com/<secret>`, and each tunnel gets
 a name of its own, `https://<token>.tunnel.example.com/`, with the path untouched, which is what most web apps need.
 
 wrangler adds the name, its certificate and the route. It may not write DNS records, so for the names of tunnels one more is needed, `A *.tunnel.example.com
@@ -68,12 +78,12 @@ you are asked, in a script it is refused.
 ```bash
 npm install
 npm test                                   # boots wrangler dev + an origin + the CLI, ~90 s
-RELAY=https://your-relay npm test          # same suite against a deployed relay (with its secret, if it has one)
+RELAY=https://your-relay npm test          # same suite against a deployed relay (a link of it, if it has an owner)
 ```
 
 ## Use the CLI
 
-The CLI takes your relay's link from `--relay`, else `ANONTUN_RELAY`, else what `anontun deploy` kept on this computer; without one it says how to get one.
+The CLI takes a link from `--relay`, else `ANONTUN_RELAY`; where the relay was deployed from it makes its own. Without one it says how to get one.
 
 ```bash
 npx anontun 3000
@@ -146,7 +156,7 @@ the Worker, and only the connector leg is HTTP.
   unless their base path is set to it (`npx anontun --keep-path` forwards the prefix unstripped).
   Both URL forms reach the same tunnel, so `--keep-path` decides per request, from the public
   `Host` header: a path-based request gets the prefix back, a host-based one does not.
-- Private tunnels: whoever has a tunnel's URL can use it (opening tunnels can be kept to yourself, see "Deploy the relay")
+- Private tunnels: whoever has a tunnel's URL can use it (opening tunnels can be kept to yourself, see "Links")
 - Per-IP rate limiting
 - TCP/UDP forwarding (HTTP+WS only)
 

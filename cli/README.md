@@ -3,15 +3,16 @@
 Expose a local server through **your own** anontun relay on Cloudflare: HTTP and WebSockets, and it works through HTTPS-only proxies (CI runners, AI sandboxes).
 
 ```bash
-npx anontun deploy     # once: puts your own relay on your Cloudflare account (free), and remembers its link
+npx anontun deploy     # once: puts your own relay on your Cloudflare account (free)
 npx anontun 3000
 #   https://anontun.you.workers.dev/t/Q7R5X2KMABCD/  → http://localhost:3000
 ```
 
-Anywhere else (another computer, your agents' environment), set the link that `deploy` printed; it is a secret:
+Anywhere else, or for someone else, it takes a link of its own. A link is a secret; take it away and it opens nothing any more:
 
 ```bash
-export ANONTUN_RELAY=https://anontun.you.workers.dev/<secret>
+npx anontun links add cloud sessions     # prints ANONTUN_RELAY=https://…/<secret>: set it there
+npx anontun links remove cloud sessions
 ```
 
 More: [github.com/blitzdotdev/anontun](https://github.com/blitzdotdev/anontun#deploy-the-relay) and [anontun.aisocket.dev](https://anontun.aisocket.dev).

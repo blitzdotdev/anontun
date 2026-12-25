@@ -11,6 +11,6 @@
   ],
   "scripts": {
     "build": "node scripts/build-relay.mjs",
-    "test": "npm run build && node test/deploy.mjs && node test/e2e.mjs"
+    "test": "npm run build && node test/deploy.mjs && node test/links.mjs && node test/e2e.mjs"
   }
 }

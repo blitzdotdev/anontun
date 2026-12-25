@@ -1,29 +1,19 @@
 // anontun deploy: your own relay, on your Cloudflare account, in one command. The relay comes built with this package
-// (../relay); wrangler, Cloudflare's own tool, signs in and uploads it. Again: brings it up to this version, the link stays.
+// (../relay); wrangler, Cloudflare's own tool, signs in and uploads it. Again: brings it up to this version, all its links stay.
 //
-// The link has a secret in it, and only who has it can open tunnels. It is kept in ~/.config/anontun/relay.json, readable
-// by you only, so `anontun <port>` needs nothing else on this computer.
+// The relay has an owner's password from the start, made here and kept on this computer (relays.mjs). With it one makes
+// links, and only who has a link can open tunnels.
 import { spawn } from "node:child_process"
 import { randomBytes } from "node:crypto"
 import dns from "node:dns/promises"
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
-import { homedir, tmpdir } from "node:os"
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { createInterface } from "node:readline/promises"
 import { fileURLToPath } from "node:url"
+import { FILE, keep, myLink, relay } from "./relays.mjs"
 
 const RELAY = join(dirname(fileURLToPath(import.meta.url)), "../relay")
-const FILE = join(process.env.XDG_CONFIG_HOME || join(homedir(), ".config"), "anontun/relay.json")
-
-const saved = () => { try { return JSON.parse(readFileSync(FILE, "utf8")) } catch { return {} } }
-/** The link of the relay deployed last from this computer, if any. */
-export const savedLink = () => { const s = saved(); return s.links?.[s.last] }
-function keep(name, link, domain) {
-  const s = saved()
-  mkdirSync(dirname(FILE), { recursive: true })
-  writeFileSync(FILE, JSON.stringify({ last: link || !s.last ? name : s.last, links: { ...s.links, ...(link && { [name]: link }) }, ...((domain || s.domains) && { domains: { ...s.domains, ...(domain && { [name]: domain }) } }) }, null, 2) + "\n", { mode: 0o600 })
-  chmodSync(FILE, 0o600)
-}
 
 /**
  * Runs wrangler. quiet: what it says is for us ({code, out}); else it has this terminal to itself, to ask what it needs
@@ -89,6 +79,7 @@ async function named(domain) {
   const r = await fetch(`https://${host}/`, { signal: AbortSignal.timeout(5000) }).then(async (r) => ({ status: r.status, text: await r.text() }), () => null)
   return r?.status === 404 && r.text.includes('"not_found"') ? "ready" : "not yet"
 }
+const wait = (s) => Number(process.env.ANONTUN_WAIT ?? s) * 1000 // (tests don't)
 async function yes(question) {
   if (!process.stdin.isTTY) return false
   const ask = createInterface({ input: process.stdin, output: process.stdout })
@@ -109,7 +100,7 @@ async function names(domain, dir) {
   let is = await named(domain)
   if (is === "no record" && await addRecord(domain, dir)) is = "not yet"
   if (is === "not yet") console.log("Waiting for the certificate (a few minutes at most)…")
-  for (const end = Date.now() + Number(process.env.ANONTUN_WAIT ?? 240) * 1000; is === "not yet"; is = await named(domain)) {
+  for (const end = Date.now() + wait(240); is === "not yet"; is = await named(domain)) {
     if (Date.now() > end) break
     await new Promise((r) => setTimeout(r, 5000))
   }
@@ -118,19 +109,24 @@ async function names(domain, dir) {
 
 // endregion
 
+/** This computer's link, as soon as a new relay answers. */
+async function first(name) {
+  for (const end = Date.now() + wait(90); ; ) try { return await myLink(name) } catch { if (Date.now() > end) return; await new Promise((r) => setTimeout(r, 3000)) }
+}
+
 export async function deploy(args) {
-  let name = "anontun", newLink = false, domain
+  let name = "anontun", newPassword = false, domain
   for (let i = 0; i < args.length; i++) {
     if (args[i] === "--name") name = args[++i] ?? ""
-    else if (args[i] === "--new-link") newLink = true
+    else if (args[i] === "--new-password") newPassword = true
     else if (args[i] === "--domain") domain = (args[++i] ?? "").toLowerCase()
-    else throw new Error(`deploy has no ${args[i]} (--domain <name>, --name <name>, --new-link)`)
+    else throw new Error(`deploy has no ${args[i]} (--domain <name>, --name <name>, --new-password)`)
   }
   if (!/^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$/.test(name)) throw new Error("a name is a to z, digits and -")
   if (domain !== undefined && !/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(domain)) throw new Error("a domain is like tunnel.example.com")
   // someone else's site is not taken over: wrangler asks a person, and nobody else
   if (domain && !process.stdin.isTTY && (await addresses(domain)).length && await open(`https://${domain}`) === null) throw new Error(`${domain} is in use, by something that isn't this relay: take another name, or run this yourself in a terminal`)
-  domain ??= saved().domains?.[name]
+  domain ??= relay(name)?.domain
   const [major, minor] = process.versions.node.split(".").map(Number)
   if (major < 22 || (major === 22 && minor < 19)) throw new Error(`deploying needs Node 22.19 or newer (Cloudflare's wrangler does); this is ${process.versions.node}. Tunnels themselves run on 18`)
   if (!existsSync(join(RELAY, "worker.js"))) throw new Error("the relay isn't built here: npm run build, in the repo")
@@ -143,24 +139,23 @@ export async function deploy(args) {
 
     console.log("Asking Cloudflare what is there…")
     const env = { CLOUDFLARE_ACCOUNT_ID: await account(dir), WRANGLER_OUTPUT_FILE_PATH: join(dir, "deployed.ndjson") }
-    // which secrets the Worker of this name has, if there is one: a relay that is there keeps its link
+    // which secrets the Worker of this name has, if there is one: a relay that is there keeps its password
     const there = await wrangler(["secret", "list", "--name", name, "--format", "json"], dir, { quiet: true, env })
-    const exists = there.code === 0, hasSecret = exists && /"RELAY_SECRET"/.test(there.out)
+    const exists = there.code === 0, owned = exists && /"OWNER_PASSWORD"/.test(there.out)
     if (!exists && !/10007|not found|does not exist/i.test(there.out + there.err)) throw new Error(`Cloudflare didn't say whether there is a Worker ${name}:\n${(there.out + there.err).trim().split("\n").slice(-6).join("\n")}`)
-    if (exists && !hasSecret && !newLink) throw new Error(`there is a Worker called ${name} on this account already, without a secret link. If it is your relay from before, --new-link gives it one; else choose another --name`)
+    if (exists && !owned && !newPassword && !/"RELAY_SECRET"/.test(there.out)) throw new Error(`there is a Worker called ${name} on this account already, without an owner's password. If it is your relay from before, --new-password gives it one; else choose another --name`)
 
-    const secret = hasSecret && !newLink ? null : randomBytes(24).toString("hex")
-    if (secret) writeFileSync(join(dir, ".relay-secret"), `RELAY_SECRET=${secret}\n`, { mode: 0o600 })
-    // (--keep-vars: Cloudflare is told to keep what the Worker has: its secret, and a TUNNEL_HOST set in the dashboard)
-    const up = await wrangler(["deploy", "--keep-vars", ...(secret ? ["--secrets-file", ".relay-secret"] : [])], dir, { env })
+    const owner = owned && !newPassword ? null : randomBytes(24).toString("hex")
+    if (owner) writeFileSync(join(dir, ".owner"), `OWNER_PASSWORD=${owner}\n`, { mode: 0o600 })
+    // (--keep-vars: Cloudflare is told to keep what the Worker has: its password, and what was set in the dashboard)
+    const up = await wrangler(["deploy", "--keep-vars", ...(owner ? ["--secrets-file", ".owner"] : [])], dir, { env })
     if (up.code !== 0) throw new Error("the deploy failed (above is why)")
-    const said = existsSync(env.WRANGLER_OUTPUT_FILE_PATH) ? readFileSync(env.WRANGLER_OUTPUT_FILE_PATH, "utf8") : "", address = /https:\/\/[a-z0-9.-]+\.workers\.dev/.exec(said)?.[0]
-    if (!address) throw new Error("it is deployed, but Cloudflare gave it no workers.dev address: turn that on for it in the dashboard, then run this again with --new-link")
-
-    if (secret) keep(name, `${address}/${secret}`) // at once: nobody shows it again, whatever goes wrong from here
+    const said = existsSync(env.WRANGLER_OUTPUT_FILE_PATH) ? readFileSync(env.WRANGLER_OUTPUT_FILE_PATH, "utf8") : "", address = /https:\/\/[a-z0-9.-]+\.workers\.dev/.exec(said)?.[0] ?? (domain && `https://${domain}`)
+    if (address) keep(name, { address, ...(owner && { owner }) }) // at once: nobody shows it again, whatever goes wrong from here
+    else throw new Error("it is deployed, but Cloudflare gave it no workers.dev address: turn that on for it in the dashboard, then run this again with --new-password")
 
     // the one thing that must not be: a relay anyone can open tunnels on
-    if (await open(address)) throw new Error(`the relay at ${address} is open to anyone: it has no secret. Run this again with --new-link`)
+    if (await open(address)) throw new Error(`the relay at ${address} is open to anyone: it has no owner's password. Run this again with --new-password`)
 
     // names for the tunnels only once they work: the relay gives them out from the moment it is told to
     let is = null
@@ -169,14 +164,17 @@ export async function deploy(args) {
       if (is === "ready" && (await wrangler(["deploy", "--keep-vars", "--var", `TUNNEL_HOST:${domain}`], dir, { quiet: true, env })).code !== 0) is = "not yet"
     }
 
-    // its link: with the new secret, or the one it had, when that is known here
-    const at = domain ? `https://${domain}` : address, had = [saved().links?.[name], process.env.ANONTUN_RELAY].find((l) => l && [address, at].includes(l.slice(0, l.lastIndexOf("/"))))
-    const known = secret ?? had?.slice(had.lastIndexOf("/") + 1), link = known && `${at}/${known}`
-    keep(name, link, domain)
-    const tunnels = !domain ? "" : is === "ready" ? `\nTunnels are https://<token>.${domain}/\n`
-      : `\nTunnels are ${at}/t/<token>/ for now. For https://<token>.${domain}/: ${is === "no record" ? `add the DNS record  A  *.${domain}  192.0.2.1  proxied, then` : "it doesn't answer yet (its certificate takes a while):"} run this again.\n`
-    console.log(`\nYour relay is ${secret ? "up" : "up to date"}: ${at}\n${tunnels}${!link ? "\nIts link has the secret it had, which isn't known on this computer (--new-link makes a new one).\n" : `\nOn this computer:\n\n  npx anontun 3000\n\n${process.stdout.isTTY
-      ? `Anywhere else (another computer, your agents' environment), set this first:\n\n  ANONTUN_RELAY=${link}\n\nWho has that link can open tunnels on your account: keep it like a password.`
-      : `Anywhere else, set ANONTUN_RELAY to its link. It is a secret, so it isn't printed here: it is in ${FILE}`}\n`}`)
+    // (the relay sends links and the page to its domain only when that answers)
+    const page = is === "ready", before = relay(name)
+    keep(name, { ...(domain && { domain, page }), ...(before.link && domain && { link: `https://${domain}/${before.link.split("/").pop()}` }) })
+    const link = await first(name)
+    const tunnels = !domain ? "" : page ? `\nTunnels are https://<token>.${domain}/\n`
+      : `\nTunnels are https://${domain}/t/<token>/ for now. For https://<token>.${domain}/: ${is === "no record" ? `add the DNS record  A  *.${domain}  192.0.2.1  proxied, then` : "it doesn't answer yet (its certificate takes a while):"} run this again.\n`
+    console.log(`\nYour relay is ${exists ? "up to date" : "up"}: ${domain ? `https://${domain}` : address}\n${tunnels}${link ? "\nOn this computer:\n\n  npx anontun 3000\n" : ""}
+Anywhere else, or for someone else, it takes a link of its own:
+
+  npx anontun links add <whose it is>
+${page ? `\nLinks and open tunnels are at https://${domain}/admin too. npx anontun admin shows the password for it.\n` : ""}`)
+    if (!link) console.log(relay(name).owner ? "The relay doesn't answer yet; a new address can take a few minutes. Then the lines above work." : `Its owner's password isn't known on this computer, so it can't make links from here: --new-password makes a new one (kept in ${FILE}).`)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 }

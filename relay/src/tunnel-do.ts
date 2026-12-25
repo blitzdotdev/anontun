@@ -49,6 +49,23 @@ export class TunnelDO extends Server<Env> {
   token: string | null = null
   pending: Map<string, Pending> = new Map()
   activeWs: Map<string, ActiveWs> = new Map()
+  // the link it was opened with, on a relay that has them: it is in the list of open ones (links.ts)
+  link = ""
+  private get links() { return this.env.LINKS.get(this.env.LINKS.idFromName("links")) }
+
+  isOpen(): boolean { return !!this.connector }
+  /** Ends it, for the owner: the CLI is told why, and that coming back won't help. */
+  end(why: string): void {
+    const conn = this.connector
+    if (conn?.kind === "ws") try { conn.c?.close(4410, why) } catch {}
+    if (conn?.kind === "sse") this.send({ type: "closed", reason: why } as unknown as Frame)
+    this.link = ""
+    this.teardownConnector()
+  }
+  private listed(req: Request, token: string, url: string, transport: string): void {
+    this.link = req.headers.get("x-anontun-link") ?? ""
+    if (this.link) this.ctx.waitUntil(this.links.opened(token, this.link, url, transport).then((ok) => { if (!ok) this.end("its link was removed") }))
+  }
 
   // ── WS upgrade lifecycle (both connector and public side) ──────
   //
@@ -127,6 +144,7 @@ export class TunnelDO extends Server<Env> {
     }
 
     c.send(JSON.stringify({ type: "registered", token, url, secret: conn.secret }))
+    this.listed(req, token, url, "ws")
     for (const f of conn.queue.splice(0)) {
       try { c.send(f) } catch {}
     }
@@ -218,6 +236,8 @@ export class TunnelDO extends Server<Env> {
   }
 
   private teardownConnector(): void {
+    if (this.link && this.token) this.ctx.waitUntil(this.links.closed(this.token))
+    this.link = ""
     if (this.connector?.kind === "ws" && this.connector.grace) {
       clearTimeout(this.connector.grace)
       this.connector.grace = null
@@ -295,6 +315,7 @@ export class TunnelDO extends Server<Env> {
     write(`: anontun sse\n\n`)
     write(`data: ${JSON.stringify({ type: "registered", token, url: publicUrl, secret: conn.secret })}\n\n`)
     for (const f of conn.queue.splice(0)) write(`data: ${f}\n\n`)
+    this.listed(req, token, publicUrl, "sse")
     conn.keepalive = setInterval(() => { write(`: keepalive\n\n`) }, SSE_KEEPALIVE_MS)
 
     return new Response(readable, {

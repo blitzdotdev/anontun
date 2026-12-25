@@ -9,18 +9,22 @@
 //          For clients behind an HTTPS-only proxy that cannot upgrade to
 //          WebSocket (CI runners, agent sandboxes).
 
+import type { LinksDO } from "./links"
+import type { TunnelDO } from "./tunnel-do"
+
 export interface Env {
-  TUNNEL: DurableObjectNamespace
+  TUNNEL: DurableObjectNamespace<TunnelDO>
+  LINKS: DurableObjectNamespace<LinksDO>
   // Optional. When set (e.g. "tunnel.ijewel.info"), every tunnel is also
   // reachable as https://<token>.<TUNNEL_HOST>/ with the path passed through
   // unchanged, and that is the URL handed to the connector. Needs a wildcard
   // DNS record + Worker route for *.<TUNNEL_HOST>. Path form /t/<token>/ on
   // the bare host keeps working either way.
   TUNNEL_HOST?: string
-  // Optional. When set (a long random string of letters and digits), tunnels can
-  // only be opened through https://<relay>/<RELAY_SECRET>/, which is then what
-  // ANONTUN_RELAY holds. The tunnels themselves stay public.
-  RELAY_SECRET?: string
+  // The owner's password (a long random string; `anontun deploy` makes it). With it, tunnels
+  // are only opened with a link, https://<relay>/<secret>, that the owner made (links.ts); the
+  // tunnels themselves stay public. Without it the relay is open: anyone may open tunnels.
+  OWNER_PASSWORD?: string
 }
 
 // Connector → relay

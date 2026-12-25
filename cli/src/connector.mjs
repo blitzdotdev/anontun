@@ -45,6 +45,11 @@ for (const sig of ["SIGINT", "SIGTERM"]) {
   })
 }
 
+function ended(why) {
+  console.error(`anontun: the tunnel is closed: ${why || "the relay's owner closed it"}`)
+  process.exit(1)
+}
+
 // keepPath: forward the public path with its /t/<token> prefix intact instead
 // of stripped. Needed for apps that must be served under that prefix — e.g. a
 // Vite dev server started with base=/t/<token>/ — otherwise the origin sees
@@ -173,6 +178,8 @@ function runWsTransport({ relayBase, originUrl, keepPath }) {
         // Fall back to a fresh tunnel: the URL changes, which is better than
         // exiting, and the new URL is printed on `registered`.
         if (code === 4403 || code === 4409) { token = null; secret = null }
+        // The relay's owner ended it: coming back would only be ended again.
+        if (code === 4410) ended(reason?.toString())
         retry(`relay socket closed (code=${code}${reason?.length ? ` ${reason.toString()}` : ""})`)
       })
       ws.on("error", (err) => retry(`relay socket error: ${err.message}`))
@@ -249,6 +256,7 @@ async function runSseTransport({ relayBase, originUrl, keepPath }) {
           if (!announced) { announced = true; printRegistered(msg.url, originUrl, "sse") }
           return
         }
+        if (msg.type === "closed") ended(msg.reason)
         origin.handleFrame(msg)
       })
     } catch (e) {

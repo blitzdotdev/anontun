@@ -177,7 +177,7 @@ footer a:hover{color:var(--ink)}
     <p>Once per person or team. You need a Cloudflare account; the free plan is enough to start.</p>
     <ol class="steps">
       <li><span>Run <span class="chip">npx anontun deploy</span>. It signs you in to Cloudflare and puts the relay on your account.</span></li>
-      <li><span>Keep the link it prints, like <span class="chip">https://anontun.you.workers.dev/&lt;secret&gt;</span>. Only who has it can open tunnels.</span></li>
+      <li><span>For another computer, a teammate or an agent, make a link: <span class="chip">npx anontun links add Sam</span>. Only who has a link can open tunnels, and you can take each away.</span></li>
     </ol>
     <p>On a domain of your own, tunnels can have their own hostnames (<span class="chip">https://&lt;token&gt;.tunnel.example.com/</span>), which single-page apps prefer. The README has the <a href="https://github.com/blitzdotdev/anontun#on-a-domain-of-your-own">steps</a>.</p>
   </section>
@@ -185,7 +185,7 @@ footer a:hover{color:var(--ink)}
   <section id="use" aria-labelledby="h-use">
     <div class="h"><h2 id="h-use">Open a tunnel</h2><span class="n">04</span></div>
     <ol class="steps">
-      <li><span>On the computer you deployed from, nothing to set. Anywhere else, give it your relay's link: <span class="chip">export ANONTUN_RELAY=&lt;the link&gt;</span>.</span></li>
+      <li><span>On the computer you deployed from, nothing to set. Anywhere else, give it a link: <span class="chip">export ANONTUN_RELAY=&lt;the link&gt;</span>.</span></li>
       <li><span>Run <span class="chip">npx anontun 3000</span> for <span class="chip">localhost:3000</span>, or give it any local URL.</span></li>
       <li><span>Share the URL it prints. It works until you press Ctrl-C.</span></li>
     </ol>
