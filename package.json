@@ -3,7 +3,7 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
-  "description": "Self-hostable anonymous HTTP/WS tunnel on Cloudflare. No login, no token.",
+  "description": "A tunnel to localhost that you host on your own Cloudflare account.",
   "license": "Apache-2.0",
   "workspaces": [
     "relay",

@@ -1,7 +1,7 @@
 {
   "name": "anontun",
   "version": "0.2.0",
-  "description": "Expose localhost through your own anontun relay on Cloudflare: HTTP and WebSockets, through HTTPS-only proxies.",
+  "description": "Share a local server at a public URL through your own relay on Cloudflare. Supports WebSockets and works behind HTTPS proxies.",
   "license": "Apache-2.0",
   "type": "module",
   "bin": {

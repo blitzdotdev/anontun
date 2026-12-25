@@ -9,7 +9,7 @@ const wrong = (text) => { $("#wrong").textContent = text ?? ""; $("#wrong").hidd
 
 // only what is needed: nothing about domains for a free address
 const SCOPES = { free: ["account.read", "workers-scripts.write"], domain: ["account.read", "workers-scripts.write", "zone.read", "workers-routes.write", "dns.write"] }
-const ASKS = { free: "Cloudflare will ask you to allow: seeing your accounts and deploying Workers. This website passes that on to Cloudflare and keeps nothing.", domain: "Cloudflare will ask you to allow: seeing your accounts and domains, deploying Workers, and adding a route and a DNS record. This website passes that on to Cloudflare and keeps nothing." }
+const ASKS = { free: "Cloudflare will ask if we can see your accounts and deploy Workers. We only use this to set up your relay.", domain: "Cloudflare will ask if we can see your accounts and domains, deploy Workers and add DNS records. We only use this to set up your relay." }
 const config = await fetch("/cf/config").then((r) => r.json()).catch(() => ({})), here = `${location.origin}/deploy/`
 let token = ""
 
@@ -23,8 +23,8 @@ async function signedIn() {
   const q = new URLSearchParams(location.search), was = JSON.parse(sessionStorage.getItem("deploy") ?? "null")
   if (!q.has("state") && !q.has("error")) return null
   history.replaceState(null, "", here); sessionStorage.removeItem("deploy")
-  if (!was || q.get("state") !== was.state) throw new Error("That sign-in was started somewhere else. Please start again.")
-  if (q.has("error")) throw new Error(q.get("error") === "access_denied" ? "You didn't allow access, so nothing was changed." : `Cloudflare said: ${q.get("error_description") ?? q.get("error")}`)
+  if (!was || q.get("state") !== was.state) throw new Error("This sign-in has expired. Please start again.")
+  if (q.has("error")) throw new Error(q.get("error") === "access_denied" ? "You didn't allow access. Nothing was changed." : `Cloudflare said: ${q.get("error_description") ?? q.get("error")}`)
   const r = await fetch("/cf/token", { method: "POST", body: new URLSearchParams({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: here, client_id: config.clientId, code_verifier: was.verifier }) }), x = await r.json().catch(() => ({}))
   if (!x.access_token) throw new Error(`The sign-in didn't work${x.error_description ? `: ${x.error_description}` : ""}. Please start again.`)
   token = x.access_token
@@ -81,10 +81,10 @@ async function step(text, does) {
 
 async function deploy(renew = false) {
   const account = $("#account").value, name = $("#name").value.trim().toLowerCase(), zone = zones.find((z) => z.id === $("#zone").value), sub = $("#sub").value.trim().toLowerCase(), host = where === "domain" ? `${sub}.${zone.name}` : null
-  if (!/^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$/.test(name)) throw new Taken("A Worker name is made of a to z, digits and -")
-  if (host && !/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]{2,}$/.test(host)) throw new Taken("An address is made of a to z, digits and -")
+  if (!/^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$/.test(name)) throw new Taken("Worker names can only have letters, numbers and dashes.")
+  if (host && !/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z0-9-]{2,}$/.test(host)) throw new Taken("Addresses can only have letters, numbers and dashes.")
   const free = $("#own").value.trim().toLowerCase()
-  if (!$("#q-own").hidden && !/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(free)) throw new Taken("A free address is made of a to z, digits and -")
+  if (!$("#q-own").hidden && !/^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/.test(free)) throw new Taken("Addresses can only have letters, numbers and dashes.")
   $("#steps").replaceChildren(); $("#title").textContent = "Deploying"; for (const id of ["open", "again", "next", "same"]) $(`#${id}`).hidden = true
   show("work")
 
@@ -94,13 +94,13 @@ async function deploy(renew = false) {
     if (has && !has.some((b) => b.type === "durable_object_namespace" && b.class_name === "TunnelDO")) { $("#q-name").hidden = false; throw new Taken(`Your account already has another Worker called ${name}. Choose another name.`) }
     if (host) {
       const used = (await get(`/accounts/${account}/workers/domains?hostname=${host}`)).find((d) => d.hostname === host)
-      if (used && used.service !== name) throw new Taken(`${host} is used by another Worker of yours, ${used.service}. Choose another address.`)
+      if (used && used.service !== name) throw new Taken(`${host} is already used by your Worker ${used.service}. Choose another address.`)
       if (!used && (await get(`/zones/${zone.id}/dns_records?name=${host}`)).length) throw new Taken(`${host} is already in use. Choose another address.`)
     } else {
       const door = await bindings(account, `${name}-admin`)
       if (door && !door.some((b) => b.type === "service" && b.service === name)) { $("#q-name").hidden = false; throw new Taken(`Your account already has another Worker called ${name}-admin. Choose another name.`) }
       own = (await get(`/accounts/${account}/workers/subdomain`).catch(orNull([10007])))?.subdomain
-      if (!own && $("#q-own").hidden) { $("#q-own").hidden = false; throw new Taken("One more thing: your account needs a free address first.") }
+      if (!own && $("#q-own").hidden) { $("#q-own").hidden = false; throw new Taken("Your account doesn't have a free address yet. Choose one to continue.") }
       own ??= (await cf(`/accounts/${account}/workers/subdomain`, "PUT", { subdomain: free }).catch((e) => { throw e.code === 10031 ? new Taken("That free address is taken. Choose another.") : e })).result.subdomain
       $("#q-own").hidden = true
     }
@@ -115,12 +115,12 @@ async function deploy(renew = false) {
     await step(`Setting up ${host}`, async () => {
       await cf(`/accounts/${account}/workers/scripts/${name}/domains/records`, "PUT", { override_scope: true, override_existing_origin: false, override_existing_dns_record: false, origins: [{ hostname: host, zone_id: zone.id }] })
       const pattern = `*.${host}/*`, route = (await get(`/zones/${zone.id}/workers/routes`)).find((r) => r.pattern === pattern)
-      if (route && route.script !== name) throw new Error(`${pattern} already goes to another Worker of yours, ${route.script}`)
+      if (route && route.script !== name) throw new Error(`${pattern} already goes to your Worker ${route.script}`)
       if (!route) await cf(`/zones/${zone.id}/workers/routes`, "POST", { pattern, script: name })
     })
     await step("Adding the DNS record for tunnels", async () => { if (!(await get(`/zones/${zone.id}/dns_records?name=${encodeURIComponent(`*.${host}`)}`)).length) await cf(`/zones/${zone.id}/dns_records`, "POST", { type: "A", name: `*.${host}`, content: "192.0.2.1", proxied: true, ttl: 1, comment: "anontun: names for tunnels" }) })
     // names for tunnels are given out once they work, not before. (A new name each time: that there was none a moment ago is remembered.)
-    await step("Waiting for the certificate (a few minutes at most)", async () => { if (!await until(() => `https://check-${hex(4)}.${host}/`, 300)) throw new Error("The certificate isn't ready yet. It can take a while longer: try again in a few minutes. Everything so far is kept.") })
+    await step("Waiting for the certificate (this can take a few minutes)", async () => { if (!await until(() => `https://check-${hex(4)}.${host}/`, 300)) throw new Error("The certificate isn't ready yet. Try again in a few minutes and it will continue from here.") })
     await step("Turning on tunnel addresses", () => relay(account, name, { vars: { TUNNEL_HOST: host } }))
   } else {
     await step("Adding the admin page", async () => {
@@ -129,7 +129,7 @@ async function deploy(renew = false) {
       await upload(account, `${name}-admin`, await file("admin.js"), { compatibility_date: JSON.parse(await file("relay.json")).compatibility_date, bindings: [{ type: "service", name: "RELAY", service: name, entrypoint: "AdminPage" }] })
       await on(`${name}-admin`)
     })
-    await step("Waiting for it to answer", async () => { if (!await until(() => `https://${name}-admin.${own}.workers.dev/_health`, 120)) throw new Error("It is deployed, but it doesn't answer yet. A new address can take a few minutes: try again then. Everything so far is kept.") })
+    await step("Waiting for the new address", async () => { if (!await until(() => `https://${name}-admin.${own}.workers.dev/_health`, 120)) throw new Error("Your relay is deployed but the new address isn't working yet. Try again in a few minutes.") })
   }
 
   $("#title").textContent = "Your relay is ready"
@@ -154,7 +154,7 @@ async function pickAccount() {
   if (where !== "domain") return
   zones = await all(`/zones?status=active&account.id=${$("#account").value}`); options($("#zone"), zones)
   $("#q-domain").hidden = !zones.length; $("#choose .main").disabled = !zones.length
-  wrong(zones.length ? null : "This account has no active domain. Add one in Cloudflare first, or start again with a free address.")
+  wrong(zones.length ? null : "This account doesn't have an active domain. Add one in Cloudflare or start again with a free address.")
 }
 
 if (!config.clientId) show("soon")
@@ -171,7 +171,7 @@ else {
     where = await signedIn()
     if (!where) show("start")
     else {
-      accounts = await all("/accounts"); if (!accounts.length) throw new Error("This sign-in has no Cloudflare account.")
+      accounts = await all("/accounts"); if (!accounts.length) throw new Error("We couldn't find a Cloudflare account for this login.")
       options($("#account"), accounts); $("#q-account").hidden = accounts.length === 1
       for (const id of ["q-domain", "q-own", "q-name"]) $(`#${id}`).hidden = true
       await pickAccount()

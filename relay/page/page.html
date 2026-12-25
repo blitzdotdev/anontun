@@ -16,7 +16,7 @@
 
 <main id="in" class="wide" hidden>
   <div>
-    <h1>Your tunnels,<br>on your own domain</h1>
+    <h1>Manage your tunnels</h1>
     <p class="at">{{icon:lock}}<span class="host"></span></p>
   </div>
   <form class="card" id="sign">
@@ -26,7 +26,7 @@
     <div class="field"><input id="password" name="password" type="password" autocomplete="current-password" required><button type="button" class="icon" id="eye" aria-label="Show the password" aria-pressed="false">{{icon:eye}}{{icon:eye-off}}</button></div>
     <p class="wrong" role="alert" id="wrong" hidden></p>
     <button class="main">Sign in</button>
-    <p class="note">Forgot your password? Run <code>npx anontun admin</code> on the computer you deployed from.</p>
+    <p class="note">Forgot your password? Run <code>npx anontun admin</code> on the computer you deployed from. If you deployed from the website, deploy again there to set a new one.</p>
   </form>
 </main>
 
@@ -39,11 +39,11 @@
   </section>
   <section class="card" id="access" aria-labelledby="h-links">
     <h2 id="h-links">Access links</h2>
-    <p class="note">Anyone with an access link can open tunnels here. Create one per person or device, so you can revoke them separately.</p>
+    <p class="note">Anyone with an access link can open tunnels here. Give each person or device their own link. You can revoke any of them later.</p>
     <form id="add"><label class="off" for="whose">Link name</label><div class="field"><input id="whose" name="name" placeholder="Name, e.g. Sam's laptop" maxlength="60" autocomplete="off" required><button class="soft">Create link</button></div><p class="wrong" role="alert" id="taken" hidden></p></form>
     <div id="made" role="status" hidden>
       <div class="top"><h3></h3><button class="icon" id="done" aria-label="Dismiss">{{icon:x}}</button></div>
-      <p>Copy it now. You won't be able to see it again. Set it as an environment variable, then run <code>npx anontun 3000</code>.</p>
+      <p>Copy it now because you won't be able to see it again. Set it as an environment variable and run <code>npx anontun 3000</code>.</p>
       <pre></pre>
       <button class="main" id="copy"><span>Copy</span>{{icon:copy}}</button>
     </div>

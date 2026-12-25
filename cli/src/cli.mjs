@@ -18,10 +18,10 @@ import { admin, links, myLink } from "./relays.mjs"
 
 const args = process.argv.slice(2)
 if (args.length === 0 || args[0] === "-h" || args[0] === "--help") {
-  console.log(`anontun — anonymous tunnel CLI
+  console.log(`anontun: share a local server at a public URL through your own relay
 
 Usage:
-  anontun deploy                         # once: puts your own relay on your Cloudflare account
+  anontun deploy                         # set up your relay on Cloudflare (once)
   anontun <port>                         # exposes http://localhost:<port>
   anontun http://host:port               # exposes any local URL
   anontun --relay <base-url> <port>      # override relay base URL

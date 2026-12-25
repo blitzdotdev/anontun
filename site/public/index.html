@@ -147,52 +147,52 @@ footer a:hover{color:var(--ink)}
     <div class="name">anontun <span>· a tunnel you host yourself</span></div>
     <nav aria-label="Site"><a href="#deploy">Deploy</a><a href="https://github.com/blitzdotdev/anontun">GitHub</a></nav>
   </div>
-  <p class="kicker">Your localhost, one link away.</p>
+  <p class="kicker">Share your localhost with one command.</p>
   <h1>A tunnel to localhost that runs on <em>your own</em> Cloudflare account.</h1>
-  <p class="lede">Deploy one Worker. After that, any machine you give its link to (yours, a teammate's, an AI agent's sandbox) runs one command and gets a public URL for its local server. No sign-up, no token, no <span class="chip">cloudflared</span>. WebSockets work, and it gets through the HTTPS proxies that stop other tunnels.</p>
+  <p class="lede">Set it up once on your Cloudflare account. Then give an access link to your other computers, your teammates or your AI agents. They can share a local server with one command and don't need a Cloudflare account. WebSockets work, even from behind HTTPS proxies that block other tunnels.</p>
   <div class="cmd"><span class="line"><i>$</i> npx anontun 3000</span><span>→ https://anontun.you.workers.dev/t/Q7R5X2KMABCD/</span></div>
   <a class="go" href="/deploy/" hidden>Deploy with Cloudflare <span aria-hidden="true">→</span></a>
   <p class="meta"><span>Open source, Apache 2.0</span><span>Runs on your Cloudflare account</span><span>HTTP and WebSockets</span></p>
 
   <section id="how" aria-labelledby="h-how">
     <div class="h"><h2 id="h-how">How it works</h2><span class="n">01</span></div>
-    <p>The CLI on your machine opens one connection out to your relay and keeps it open. Requests to the tunnel's URL reach the relay, go down that connection to the CLI, and the CLI passes them to your local server. Nothing listens on your machine and no port is opened in your router.</p>
+    <p>The CLI on your machine opens one connection out to your relay and keeps it open. When someone visits the tunnel's URL, the relay sends the request down that connection and the CLI passes it to your local server. You don't have to open any ports on your router.</p>
     <div class="wide">
       <figure class="plate" aria-labelledby="fig1-cap">
         <div class="corner fig" aria-hidden="true">Fig 1</div><div class="corner title" aria-hidden="true">One request through a tunnel</div>
         <div class="ftun-scroll"><svg class="ftun" viewBox="0 0 820 430" role="img" aria-label="A sequence across four lanes: anyone with the URL, your relay, the anontun CLI and your local server. 1: the CLI connects out to your relay over port 443 and gets a URL. 2: you share the URL. 3: a request to the URL goes to your relay, down the open connection to the CLI, and on to your local server; the reply comes back the same way. 4: WebSocket upgrades pass through end to end, both ways."><rect class="fh" x="330" y="128" width="215" height="268" rx="3"/><text class="fl fl-accent" x="437.5" y="412" text-anchor="middle">one connection, held open while the CLI runs</text><rect class="fbox" x="24" y="18" width="172" height="40" rx="5"/><text class="fl fl-strong" x="110" y="35" text-anchor="middle">Anyone with the URL</text><text class="fl fl-muted" x="110" y="50" text-anchor="middle">a browser or a webhook</text><path class="flane" d="M110 74V400"/><rect class="fbox" x="244" y="18" width="172" height="40" rx="5"/><text class="fl fl-strong" x="330" y="35" text-anchor="middle">Your relay</text><text class="fl fl-muted" x="330" y="50" text-anchor="middle">a Worker on your account</text><path class="flane" d="M330 74V400"/><rect class="fbox" x="459" y="18" width="172" height="40" rx="5"/><text class="fl fl-strong" x="545" y="35" text-anchor="middle">anontun</text><text class="fl fl-muted" x="545" y="50" text-anchor="middle">the CLI, on your machine</text><path class="flane" d="M545 74V400"/><rect class="fbox" x="644" y="18" width="172" height="40" rx="5"/><text class="fl fl-strong" x="730" y="35" text-anchor="middle">Your server</text><text class="fl fl-muted" x="730" y="50" text-anchor="middle">localhost:3000</text><path class="flane" d="M730 74V400"/><circle class="fnum" cx="26" cy="114" r="9"/><text class="fl fl-num" x="26" y="118" text-anchor="middle">1</text><path class="fa"  d="M539 106H337.5"/><path class="fa-head" d="M331.5 106l9 -4.2v8.4z"/><text class="fl" x="437.5" y="99" text-anchor="middle">connects out, over port 443</text><path class="fa fa-accent" stroke-dasharray="4 3" d="M336 128H537.5"/><path class="fa-head fa-accent-head" d="M543.5 128l-9 -4.2v8.4z"/><text class="fl fl-accent" x="437.5" y="142" text-anchor="middle">a URL: …/t/Q7R5X2KMABCD/</text><circle class="fnum" cx="26" cy="198" r="9"/><text class="fl fl-num" x="26" y="202" text-anchor="middle">2</text><path class="fa" stroke-dasharray="2 3" d="M539 196C415 174 240 174 124 194.4"/><path class="fa-head" d="M115 196l9.4 -5.6l-0.4 8.4z"/><text class="fl" x="327.5" y="172" text-anchor="middle">you share the URL</text><circle class="fnum" cx="26" cy="280" r="9"/><text class="fl fl-num" x="26" y="284" text-anchor="middle">3</text><path class="fa"  d="M116 270H322.5"/><path class="fa-head" d="M328.5 270l-9 -4.2v8.4z"/><text class="fl" x="220" y="263" text-anchor="middle">GET …/t/Q7R5…/api/items</text><path class="fa"  d="M336 270H537.5"/><path class="fa-head" d="M543.5 270l-9 -4.2v8.4z"/><text class="fl" x="437.5" y="263" text-anchor="middle">down the open connection</text><path class="fa"  d="M551 270H722.5"/><path class="fa-head" d="M728.5 270l-9 -4.2v8.4z"/><text class="fl" x="637.5" y="263" text-anchor="middle">GET /api/items</text><path class="fa" stroke-dasharray="4 3" d="M724 286H552.5"/><path class="fa-head" d="M546.5 286l9 -4.2v8.4z"/><path class="fa" stroke-dasharray="4 3" d="M539 286H337.5"/><path class="fa-head" d="M331.5 286l9 -4.2v8.4z"/><path class="fa" stroke-dasharray="4 3" d="M324 286H117.5"/><path class="fa-head" d="M111.5 286l9 -4.2v8.4z"/><text class="fl fl-muted" x="220" y="300" text-anchor="middle">200, the reply</text><text class="fl fl-muted" x="637.5" y="300" text-anchor="middle">your app answers</text><circle class="fnum" cx="26" cy="364" r="9"/><text class="fl fl-num" x="26" y="368" text-anchor="middle">4</text><path class="fa fa-accent"  d="M116 354H722.5"/><path class="fa-head fa-accent-head" d="M728.5 354l-9 -4.2v8.4z"/><path class="fa fa-accent" stroke-dasharray="4 3" d="M724 368H117.5"/><path class="fa-head fa-accent-head" d="M111.5 368l9 -4.2v8.4z"/><text class="fl fl-accent" x="420" y="347" text-anchor="middle">WebSocket upgrades pass through, both ways (Vite's hot reload, a chat, a game)</text></svg></div>
       </figure>
-      <p class="legend" id="fig1-cap">Each tunnel is its own Durable Object on your relay, named by a random token. When the CLI exits, the tunnel and its URL are gone.</p>
+      <p class="legend" id="fig1-cap">Each tunnel is its own Durable Object on your relay and has a random name. It disappears when the CLI stops.</p>
     </div>
   </section>
 
   <section id="why" aria-labelledby="h-why">
     <div class="h"><h2 id="h-why">Why another tunnel</h2><span class="n">02</span></div>
     <ul class="points">
-      <li><b>Quick tunnels drop WebSockets.</b> Cloudflare's free <span class="chip">trycloudflare.com</span> tunnels are flaky for WebSocket traffic and have tight limits, so hot reload, chats and games break.</li>
-      <li><b>Named tunnels need a login on every machine.</b> <span class="chip">cloudflared login</span> and a Cloudflare account wherever you want to expose something. With anontun you set it up once, on your account, and nobody else needs anything.</li>
-      <li><b>Sandboxes only allow HTTPS.</b> CI runners, cloud coding agents and corporate laptops send everything through an HTTPS proxy on port 443. <span class="chip">cloudflared</span> and ngrok need raw TCP to their edge and fail there; anontun only ever speaks HTTPS and WSS on 443.</li>
-      <li><b>It's yours.</b> The relay runs on your Cloudflare account, so the traffic, the limits and the logs are yours too.</li>
+      <li><b>Quick tunnels drop WebSockets.</b> Cloudflare's free <span class="chip">trycloudflare.com</span> tunnels are unreliable for WebSockets and have tight limits. That breaks hot reload, chats and games.</li>
+      <li><b>Named tunnels need a login on every machine.</b> You have to run <span class="chip">cloudflared login</span> on each one. With anontun you set it up once and everyone else just needs an access link.</li>
+      <li><b>Sandboxes only allow HTTPS.</b> CI runners, cloud coding agents and corporate laptops send everything through an HTTPS proxy on port 443. <span class="chip">cloudflared</span> and ngrok fail there because they need raw TCP. anontun only uses HTTPS and WSS on port 443.</li>
+      <li><b>It's yours.</b> The relay runs on your own Cloudflare account and you control it.</li>
     </ul>
   </section>
 
   <section id="deploy" aria-labelledby="h-deploy">
     <div class="h"><h2 id="h-deploy">Deploy your relay</h2><span class="n">03</span></div>
-    <p>Once per person or team. You need a Cloudflare account; the free plan is enough to start.</p>
+    <p>You only do this once. A free Cloudflare account is enough to start.</p>
     <a class="go" href="/deploy/" hidden>Deploy with Cloudflare <span aria-hidden="true">→</span></a>
-    <p data-go hidden>Or from a terminal:</p>
+    <p data-go hidden>You can also do it from a terminal:</p>
     <ol class="steps">
       <li><span>Run <span class="chip">npx anontun deploy</span>. It signs you in to Cloudflare and puts the relay on your account.</span></li>
-      <li><span>For another computer, a teammate or an agent, create an access link: <span class="chip">npx anontun links add Sam</span>. Only people with one can open tunnels, and you can revoke each at any time.</span></li>
+      <li><span>Create an access link for each person or computer with <span class="chip">npx anontun links add Sam</span>. Only people with a link can open tunnels. You can revoke a link at any time.</span></li>
     </ol>
-    <p>On a domain of your own, tunnels can have their own hostnames (<span class="chip">https://&lt;token&gt;.tunnel.example.com/</span>), which single-page apps prefer. The README has the <a href="https://github.com/blitzdotdev/anontun#on-a-domain-of-your-own">steps</a>.</p>
+    <p>If you use your own domain, each tunnel gets its own subdomain like <span class="chip">https://&lt;token&gt;.tunnel.example.com/</span>. Most web apps work better that way. The README has the <a href="https://github.com/blitzdotdev/anontun#use-your-own-domain">steps</a>.</p>
   </section>
 
   <section id="use" aria-labelledby="h-use">
     <div class="h"><h2 id="h-use">Open a tunnel</h2><span class="n">04</span></div>
     <ol class="steps">
-      <li><span>On the computer you deployed from, nothing to set. Anywhere else, set an access link: <span class="chip">export ANONTUN_RELAY=&lt;access link&gt;</span>.</span></li>
-      <li><span>Run <span class="chip">npx anontun 3000</span> for <span class="chip">localhost:3000</span>, or give it any local URL.</span></li>
+      <li><span>The computer you deployed from is ready to go. On any other computer, run <span class="chip">export ANONTUN_RELAY=&lt;access link&gt;</span> first.</span></li>
+      <li><span>Run <span class="chip">npx anontun 3000</span> to share <span class="chip">localhost:3000</span>. You can also give it any local URL.</span></li>
       <li><span>Share the URL it prints. It works until you press Ctrl-C.</span></li>
     </ol>
     <div class="note"><b>Apps that use absolute paths.</b> On a path-based URL (<span class="chip">/t/&lt;token&gt;/</span>), an app that asks for <span class="chip">/src/main.tsx</span> misses the prefix. Set the app's base path to it and run with <span class="chip">--keep-path</span>, or use host-based URLs on your own domain.</div>
@@ -232,10 +232,10 @@ footer a:hover{color:var(--ink)}
   <section id="questions" aria-labelledby="h-questions">
     <div class="h"><h2 id="h-questions">Questions</h2><span class="n">07</span></div>
     <div style="margin-top:14px">
-      <details><summary>Is there a public relay I can use?</summary><p>No. Each person or team runs their own; that's the point. A free tunnel service open to anyone gets used to host phishing pages, and its domain ends up on block lists. On your own account, you decide who gets the address.</p></details>
-      <details><summary>Who can reach my server?</summary><p>Anyone who has the tunnel's URL, while the CLI runs. The token in it is random and hard to guess, but it isn't a password: share it like you would share a private link, and stop the CLI when you're done.</p></details>
-      <details><summary>Who can open tunnels on my relay?</summary><p>Anyone who knows your relay's address. Keep it among the people and agents you mean to use it, and use Cloudflare's tools (rate limits, Access) if you need more.</p></details>
-      <details><summary>What does it cost?</summary><p>The code is free, under the Apache 2.0 license. The relay runs on your Cloudflare account under its usual Workers and Durable Objects pricing; light use fits the free plan.</p></details>
+      <details><summary>Is there a public relay I can use?</summary><p>No. Everyone runs their own. Public tunnel services get used for phishing and their domains end up on block lists. With your own relay you decide who can use it.</p></details>
+      <details><summary>Who can reach my server?</summary><p>Anyone who has the tunnel's URL can reach it while the CLI is running. The URL is hard to guess but it isn't a password. Only share it with people you trust and stop the CLI when you're done.</p></details>
+      <details><summary>Who can open tunnels on my relay?</summary><p>Only people you gave an access link to. You can see who has one on your admin page and revoke any of them.</p></details>
+      <details><summary>What does it cost?</summary><p>anontun is free and open source. The relay runs on your Cloudflare account at the normal Workers and Durable Objects prices. Light use fits the free plan.</p></details>
     </div>
   </section>
 

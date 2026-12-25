@@ -36,7 +36,7 @@ async function account(dir) {
   const who = async () => { const { out } = await wrangler(["whoami", "--json"], dir, { quiet: true }); try { return JSON.parse(out.slice(out.indexOf("{"))) } catch { return {} } }
   let me = await who()
   if (!me.loggedIn) {
-    console.log("Sign in to Cloudflare (a free account will do):")
+    console.log("Sign in to Cloudflare. A free account is enough.")
     await wrangler(["login"], dir)
     me = await who()
     if (!me.loggedIn) throw new Error("not signed in to Cloudflare")
@@ -89,8 +89,8 @@ async function yes(question) {
 async function addRecord(domain, dir) {
   const zone = await zoneOf(domain), record = { type: "A", name: `*.${domain}`, content: "192.0.2.1", proxied: true, ttl: 1 }
   if (!zone) return false
-  console.log(`\nFor a name for each tunnel, ${zone} needs one DNS record:\n\n  A   *.${domain}   192.0.2.1   proxied\n`)
-  if (!await yes("Add it now? (Cloudflare's cf tool does it, and asks you to sign in once more)")) return false
+  console.log(`\n${zone} needs one DNS record so each tunnel can have its own subdomain:\n\n  A   *.${domain}   192.0.2.1   proxied\n`)
+  if (!await yes("Add it now? You will have to sign in to Cloudflare once more.")) return false
   const cf = (args) => tool("cf@1", process.env.ANONTUN_CF, args, dir)
   if ((await cf(["auth", "login"])).code !== 0) return false
   return (await cf(["dns", "records", "create", "--zone", zone, "--body", JSON.stringify(record)])).code === 0
@@ -99,7 +99,7 @@ async function addRecord(domain, dir) {
 async function names(domain, dir) {
   let is = await named(domain)
   if (is === "no record" && await addRecord(domain, dir)) is = "not yet"
-  if (is === "not yet") console.log("Waiting for the certificate (a few minutes at most)…")
+  if (is === "not yet") console.log("Waiting for the certificate. This can take a few minutes…")
   for (const end = Date.now() + wait(240); is === "not yet"; is = await named(domain)) {
     if (Date.now() > end) break
     await new Promise((r) => setTimeout(r, 5000))
@@ -139,10 +139,10 @@ export async function deploy(args) {
     else if (args[i] === "--domain") domain = (args[++i] ?? "").toLowerCase()
     else throw new Error(`deploy has no ${args[i]} (--domain <name>, --name <name>, --new-password)`)
   }
-  if (!/^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$/.test(name)) throw new Error("a name is a to z, digits and -")
+  if (!/^[a-z0-9]([a-z0-9-]{0,52}[a-z0-9])?$/.test(name)) throw new Error("a name is made of lowercase letters, numbers and dashes")
   if (domain !== undefined && !/^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$/.test(domain)) throw new Error("a domain is like tunnel.example.com")
   // someone else's site is not taken over: wrangler asks a person, and nobody else
-  if (domain && !process.stdin.isTTY && (await addresses(domain)).length && await open(`https://${domain}`) === null) throw new Error(`${domain} is in use, by something that isn't this relay: take another name, or run this yourself in a terminal`)
+  if (domain && !process.stdin.isTTY && (await addresses(domain)).length && await open(`https://${domain}`) === null) throw new Error(`${domain} is in use by something else. Choose another name or run this in a terminal to replace it`)
   domain ??= relay(name)?.domain
   const [major, minor] = process.versions.node.split(".").map(Number)
   if (major < 22 || (major === 22 && minor < 19)) throw new Error(`deploying needs Node 22.19 or newer (Cloudflare's wrangler does); this is ${process.versions.node}. Tunnels themselves run on 18`)
@@ -154,7 +154,7 @@ export async function deploy(args) {
     writeFileSync(join(dir, "wrangler.toml"), readFileSync(join(RELAY, "wrangler.toml"), "utf8")
       .replace(/^name = .*/m, `name = "${name}"`).replace(/^main = .*/m, `main = "worker.js"\nworkers_dev = true${domain ? `\nroutes = [{ pattern = "${domain}", custom_domain = true }, "*.${domain}/*"]` : ""}`))
 
-    console.log("Asking Cloudflare what is there…")
+    console.log("Checking your Cloudflare account…")
     const env = { CLOUDFLARE_ACCOUNT_ID: await account(dir), WRANGLER_OUTPUT_FILE_PATH: join(dir, "deployed.ndjson") }
     // which secrets the Worker of this name has, if there is one: a relay that is there keeps its password
     const ask = (name) => wrangler(["secret", "list", "--name", name, "--format", "json"], dir, { quiet: true, env }), askedAdmin = ask(`${name}-admin`)
@@ -187,12 +187,12 @@ export async function deploy(args) {
     keep(name, { page, ...(domain && { domain }), ...(before.link && domain && { link: `https://${domain}/${before.link.split("/").pop()}` }) })
     const link = await first(name)
     const tunnels = !domain ? "" : ready ? `\nTunnels are https://<token>.${domain}/\n`
-      : `\nTunnels are https://${domain}/t/<token>/ for now. For https://<token>.${domain}/: ${is === "no record" ? `add the DNS record  A  *.${domain}  192.0.2.1  proxied, then` : "it doesn't answer yet (its certificate takes a while):"} run this again.\n`
+      : `\nTunnels are https://${domain}/t/<token>/ for now. For https://<token>.${domain}/: ${is === "no record" ? `add the DNS record  A  *.${domain}  192.0.2.1  proxied  and` : "it doesn't answer yet because the certificate isn't ready. Wait a few minutes and"} run this again.\n`
     console.log(`\nYour relay is ${exists ? "up to date" : "up"}: ${domain ? `https://${domain}` : address}\n${tunnels}${link ? "\nOn this computer:\n\n  npx anontun 3000\n" : ""}
 For another computer or person, create an access link:
 
   npx anontun links add <name>
 ${page ? `\nAdmin page: ${page} (npx anontun admin shows the password)\n` : ""}`)
-    if (!link) console.log(relay(name).owner ? "The relay isn't reachable yet; a new address can take a few minutes. After that, the commands above will work." : `The admin password isn't saved on this computer, so you can't create access links from here. --new-password sets a new one (saved in ${FILE}).`)
+    if (!link) console.log(relay(name).owner ? "The relay isn't reachable yet. The commands above will work in a few minutes." : `The admin password isn't saved on this computer, so you can't create access links from here. Run this again with --new-password to set a new one.`)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 }

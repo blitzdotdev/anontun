@@ -56,7 +56,7 @@ export async function links(args) {
   } else if (verb === "add") {
     if (!who) throw new Error('a name is needed: npx anontun links add <name>, e.g. "Sam\'s laptop"')
     const link = await add(r, who)
-    console.log(`Access link for ${who}. Copy it now, you won't be able to see it again. Keep it secret, like a password:\n\n  ANONTUN_RELAY=${link}\n`)
+    console.log(`Access link for ${who}. Copy it now because you won't be able to see it again. Keep it secret like a password:\n\n  ANONTUN_RELAY=${link}\n`)
   } else if (verb === "revoke" || verb === "remove") {
     const l = all.links.find((l) => l.name.toLowerCase() === who.toLowerCase()); if (!l) throw new Error(`no access link named "${who}" (npx anontun links lists them)`)
     const n = all.tunnels.filter((t) => t.link === l.id).length
@@ -66,6 +66,6 @@ export async function links(args) {
 
 export async function admin(args) {
   const i = args.indexOf("--name"), r = mine(i >= 0 ? args[i + 1] : undefined)
-  if (!r.page) return console.log("This relay has no admin page yet. To add it: npx anontun deploy\nUntil then, use: npx anontun links")
+  if (!r.page) return console.log("This relay has no admin page yet. Run npx anontun deploy to add it.\nUntil then you can use npx anontun links.")
   console.log(`${r.page}\n\n${process.stdout.isTTY ? `Admin password: ${r.owner}` : `The admin password isn't printed outside a terminal. It is saved in ${FILE}`}`)
 }

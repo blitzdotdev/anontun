@@ -44,7 +44,7 @@ async function load(now = false) {
       el("div", { className: "show" }, picture(t, n), el("a", { className: "url", title: t.url, href: t.url, target: "_blank", rel: "noopener noreferrer" }, el("span", {}, first, el("i", { textContent: `.${rest.join(".")}` })), icon("arrow-up-right"))),
       el("div", { className: "foot" }, el("div", {}, el("span", { className: "name", textContent: name }), el("span", { className: "label", title: new Date(t.opened).toLocaleString(), textContent: `Opened ${ago(t.opened)}` })), c, sure(() => el("button", { type: "button", className: "icon" }, icon("x")), "Close tunnel?", t.url, "Close", () => api(`/tunnels/${t.token}`, "DELETE")))), n)
   }))
-  if (!x.tunnels.length) $("#tunnels").append(el("div", { className: "none" }, el("h2", { textContent: "No active tunnels" }), el("p", { textContent: "To open one, run this on any computer with an access link:" }), el("code", { textContent: "npx anontun 3000" })))
+  if (!x.tunnels.length) $("#tunnels").append(el("div", { className: "none" }, el("h2", { textContent: "No active tunnels" }), el("p", { textContent: "Run this on a computer that has an access link:" }), el("code", { textContent: "npx anontun 3000" })))
   $("#links").replaceChildren(...x.links.map((l) => {
     const open = x.tunnels.filter((t) => t.link === l.id).length
     return tinted(el("li", {}, badge(l.name), el("div", {}, el("span", { className: "name", textContent: l.name }), el("span", { className: "label", title: l.used ? new Date(l.used).toLocaleString() : undefined, textContent: open ? plural(open, "active tunnel") : l.used ? `Last used ${ago(l.used)}` : "Never used" })),
