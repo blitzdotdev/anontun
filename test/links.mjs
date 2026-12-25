@@ -28,10 +28,10 @@ const api = (path = "", method = "GET", body, headers = { authorization: `Bearer
 const open = async (link, transport) => { const p = run([join(ROOT, "cli/src/cli.mjs"), "--relay", link, `http://127.0.0.1:${origin.address().port}`], { ANONTUN_TRANSPORT: transport }); p.url = await until("a tunnel", () => /\n\s+(https:\/\/\S+)\n/.exec(p.out)?.[1] ?? (p.code !== undefined && assert.fail(p.out))); p.token = new URL(p.url).hostname.split(".")[0]; p.get = () => get("/hello", { headers: { host: `${p.token}.localhost:${port}` } }); return p }
 let browser
 try {
-  await until("the relay", () => get("/").then((r) => r.status === 404, () => false), 60000)
+  await until("the relay", () => get("/_health").then((r) => r.status === 404, () => false), 60000)
 
   // closed to who has no link; and the owner's password is not one
-  const closed = []; for (const p of ["/", "/_health", "/_connect/sse", "/wrong/_connect/sse", `/${"a".repeat(48)}/_connect/sse`, `/${OWNER}/_connect/sse`, "/admins"]) closed.push((await get(p)).status); closed.push((await get("/_respond/zzzzzzzzzzzz", { method: "POST", body: "{}" })).status)
+  const closed = []; for (const p of ["/_health", "/_connect/sse", "/wrong/_connect/sse", `/${"a".repeat(48)}/_connect/sse`, `/${OWNER}/_connect/sse`, "/admins"]) closed.push((await get(p)).status); closed.push((await get("/_respond/zzzzzzzzzzzz", { method: "POST", body: "{}" })).status)
   assert.deepEqual(closed, closed.map(() => 404)); assert.deepEqual([(await api("", "GET", undefined, {})).status, (await api("", "GET", undefined, { authorization: "Bearer nope" })).status], [401, 401])
   const none = run([join(ROOT, "cli/src/cli.mjs"), "--relay", relay, "1"]); assert.equal(await none.gone, 1); assert.match(none.out, /relay answered 404/); pass("nothing without a link")
 
@@ -60,6 +60,7 @@ try {
 
   // the page
   const page0 = await get("/admin"); assert.equal(page0.status, 200); assert.match(page0.headers["content-security-policy"], /frame-ancestors 'none'/); assert.equal((await get("/admin", { headers: { host: `127.0.0.1:${port}` } })).status, 404) // not where tunnels are served
+  const root = await get("/"); assert.equal(root.status, 302); assert.equal(root.headers.location, `${relay}/admin`); assert.equal((await get("/", { headers: { host: `127.0.0.1:${port}` } })).status, 404); assert.equal((await get("/_health")).status, 404)
   const login = await api("/session", "POST", { password: OWNER }, { origin: relay }), cookie = login.headers["set-cookie"][0].split(";")[0]; assert.match(login.headers["set-cookie"][0], /^__Host-.*HttpOnly; Secure; SameSite=Strict/); assert.equal((await api("", "GET", undefined, { cookie })).status, 200)
   // a tunnel's page, at a name beside it, has the browser send the cookie: it changes nothing with that
   for (const o of [`http://${self.token ?? "x"}.localhost:${port}`, undefined, "null"]) assert.equal((await api("/links", "POST", { name: "evil" }, { cookie, ...(o && { origin: o }) })).status, 403)
@@ -68,7 +69,7 @@ try {
   let chromium; try { ({ chromium } = createRequire(import.meta.url)("playwright")) } catch { console.log("SKIP  links: the page in a browser (no Playwright)") }
   if (chromium) {
     browser = await chromium.launch(); const page = await browser.newPage({ viewport: { width: 900, height: 760 } }), errors = [], shot = (n) => process.env.SHOTS && page.screenshot({ path: join(process.env.SHOTS, `${n}.png`) }); page.setDefaultTimeout(8000); page.on("pageerror", (e) => errors.push(e.message)); page.on("console", (m) => { if (m.type() === "error" && !/401|409/.test(m.text())) errors.push(m.text()) })
-    await page.goto(`${relay}/admin`); await page.fill("#password", "wrong"); await page.click("#sign .main"); await page.waitForSelector("text=Incorrect password"); await shot("signin"); await page.fill("#password", OWNER); await page.click("#eye"); assert.equal(await page.getAttribute("#password", "type"), "text"); await page.click("#eye"); await page.focus("#password"); await page.keyboard.press("Enter"); await page.waitForSelector("text=my Mac"); await page.waitForSelector("#tunnels a")
+    await page.goto(relay); await page.fill("#password", "wrong"); await page.click("#sign .main"); await page.waitForSelector("text=Incorrect password"); await shot("signin"); await page.fill("#password", OWNER); await page.click("#eye"); assert.equal(await page.getAttribute("#password", "type"), "text"); await page.click("#eye"); await page.focus("#password"); await page.keyboard.press("Enter"); await page.waitForSelector("text=my Mac"); await page.waitForSelector("#tunnels a")
     const make = async (name) => { await page.fill("#whose", name); await page.keyboard.press("Enter") }
     await make("<b>Zoe</b> & co"); await page.waitForSelector("#made pre"); const shown = await page.textContent("#made pre"); assert.match(shown, new RegExp(`^ANONTUN_RELAY=${relay}/[0-9a-f]{48}$`)); assert.equal((await fetch(`${shown.slice(14)}/_health`)).status, 200); await page.waitForSelector("#links >> text=<b>Zoe</b> & co"); await shot("made")
     await make("MY MAC"); await page.waitForSelector("text=already exists"); assert.equal(await page.evaluate(() => document.fonts.check("16px Inter") && [...document.fonts].some((f) => f.status === "loaded")), true)

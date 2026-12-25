@@ -15,7 +15,8 @@
 //
 // With OWNER_PASSWORD set, the first two and the connector's are under /<secret>/, a link
 // the owner made, and a 404 anywhere else; and there is
-//   /admin                           → the links and open tunnels, for the owner (admin.ts)
+//   /admin                           → the links and open tunnels, for the owner (admin.ts);
+//                                      / goes there, on a relay with a domain
 // Public tunnel URLs are built from the host alone, so they never show a link.
 //
 // Connector flow (ws):
@@ -69,6 +70,7 @@ export default {
     let link = "" // the id of the link a tunnel is opened with
     if (env.OWNER_PASSWORD) {
       const own = !!tunnelHost && url.hostname === tunnelHost // tunnels have names of their own: this host has none
+      if (own && pathname === "/") return Response.redirect(`${base}/admin`, 302)
       if (/^\/admin(\/|$)/.test(pathname)) return admin(req, env, env.OWNER_PASSWORD, own)
       if (own && pathname.startsWith("/t/")) {
         const [, , t, ...rest] = pathname.split("/"), token = canonicalToken(t ?? "")

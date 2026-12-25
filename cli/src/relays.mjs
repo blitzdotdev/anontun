@@ -66,5 +66,5 @@ export async function links(args) {
 export async function admin(args) {
   const i = args.indexOf("--name"), r = mine(i >= 0 ? args[i + 1] : undefined)
   if (!r.page) return console.log("The admin page needs a custom domain with a subdomain for each tunnel: npx anontun deploy --domain tunnel.example.com\nUntil then, use: npx anontun links")
-  console.log(`https://${r.domain}/admin\n\n${process.stdout.isTTY ? `Admin password: ${r.owner}` : `The admin password isn't printed outside a terminal. It is saved in ${FILE}`}`)
+  console.log(`https://${r.domain}\n\n${process.stdout.isTTY ? `Admin password: ${r.owner}` : `The admin password isn't printed outside a terminal. It is saved in ${FILE}`}`)
 }

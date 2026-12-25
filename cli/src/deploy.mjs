@@ -174,7 +174,7 @@ export async function deploy(args) {
 For another computer or person, create an access link:
 
   npx anontun links add <name>
-${page ? `\nAdmin page: https://${domain}/admin (npx anontun admin shows the password)\n` : ""}`)
+${page ? `\nAdmin page: https://${domain} (npx anontun admin shows the password)\n` : ""}`)
     if (!link) console.log(relay(name).owner ? "The relay isn't reachable yet; a new address can take a few minutes. After that, the commands above will work." : `The admin password isn't saved on this computer, so you can't create access links from here. --new-password sets a new one (saved in ${FILE}).`)
   } finally { rmSync(dir, { recursive: true, force: true }) }
 }
