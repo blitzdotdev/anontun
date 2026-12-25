@@ -45,16 +45,20 @@ reaches the port behind it.
 From this repo instead: `npm install && npm run build && node cli/src/cli.mjs deploy`. A relay without a secret, open to anyone who has its
 address, is `npx wrangler deploy` in `relay/` (the secret is the Worker's `RELAY_SECRET`).
 
-### Host-based URLs
+### On a domain of your own
 
-Optional, on a custom domain: set `TUNNEL_HOST = "tunnel.example.com"` in `[vars]`, add a
-proxied wildcard DNS record `*.tunnel` → the relay, a Worker route `*.tunnel.example.com/*`, and
-a certificate that covers the second-level wildcard. Universal SSL covers only `*.example.com`,
-so check the SANs of the certificate on the edge first: adding the Worker custom domain
-`tunnel.example.com` has been seen to produce a certificate that already lists
-`*.tunnel.example.com`, with no add-on. Buy Advanced Certificate Manager only if the wildcard is
-missing. Tunnels are then `https://<token>.tunnel.example.com/` with the
-path passed through untouched, which is what single-page apps need.
+The domain has to be on the same Cloudflare account. In the dashboard, your Worker → Settings → Domains & Routes → Add:
+
+1. **Custom Domain** `tunnel.example.com`. That is all it takes: your link is then also `https://tunnel.example.com/<secret>`, and tunnels
+   opened with it are `https://tunnel.example.com/t/<token>/`.
+
+For a name for each tunnel, `https://<token>.tunnel.example.com/`, with the path untouched, which is what most web apps need:
+
+2. **Route** `*.tunnel.example.com/*`, on the same Worker.
+3. On the domain, DNS: an `A` record named `*.tunnel`, address `192.0.2.1`, **proxied** (the address is never reached: the route comes first).
+4. The Worker's Settings → Variables: `TUNNEL_HOST` = `tunnel.example.com`, as text.
+
+The certificate for `*.tunnel.example.com` comes with the custom domain of step 1, at no cost; it can take some minutes. `anontun deploy` leaves all of this as it is.
 
 ## Test
 
@@ -89,7 +93,7 @@ That URL is now reachable by anyone, anywhere. Send it to an AI chat, a webhook 
 - Works behind proxies that refuse WebSocket upgrades: the CLI falls back to
   plain HTTPS (SSE + POST) by itself (see below)
 - Host-based URLs (`https://<token>.tunnel.example.com/`) when the relay is
-  deployed with `TUNNEL_HOST` (see "Deploy the relay"); path-based
+  has a domain and `TUNNEL_HOST` (see "On a domain of your own"); path-based
   `/t/<token>/` always works
 
 ## Behind a proxy (CI runners, Claude Code cloud, corporate laptops)

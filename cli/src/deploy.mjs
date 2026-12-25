@@ -100,8 +100,8 @@ export async function deploy(args) {
 
     const secret = hasSecret && !newLink ? null : randomBytes(24).toString("hex")
     if (secret) writeFileSync(join(dir, ".relay-secret"), `RELAY_SECRET=${secret}\n`, { mode: 0o600 })
-    // (--keep-vars: Cloudflare is told to keep what the Worker has, its secret too)
-    const up = await wrangler(["deploy", ...(secret ? ["--secrets-file", ".relay-secret"] : ["--keep-vars"])], dir, { env })
+    // (--keep-vars: Cloudflare is told to keep what the Worker has: its secret, and a TUNNEL_HOST set in the dashboard)
+    const up = await wrangler(["deploy", "--keep-vars", ...(secret ? ["--secrets-file", ".relay-secret"] : [])], dir, { env })
     if (up.code !== 0) throw new Error("the deploy failed (above is why)")
     const said = existsSync(env.WRANGLER_OUTPUT_FILE_PATH) ? readFileSync(env.WRANGLER_OUTPUT_FILE_PATH, "utf8") : "", address = /https:\/\/[a-z0-9.-]+\.workers\.dev/.exec(said)?.[0]
     if (!address) throw new Error("it is deployed, but Cloudflare gave it no workers.dev address: turn that on for it in the dashboard, then run this again with --new-link")

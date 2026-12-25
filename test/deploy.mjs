@@ -60,7 +60,7 @@ try {
   r = await run(["deploy"]); assert.equal(r.code, 0, r.out); let now = workers.get("acc1/anontun"); assert.equal(now.times, 2); assert.equal(now.secrets.RELAY_SECRET, secret); assert.equal(now.metadata.migrations, undefined); assert.match(r.out, /up to date/); assert.equal(links().links.anontun, link)
   assert.ok(now.metadata.keep_bindings?.includes("secret_text"), "Cloudflare is told to keep the secret"); pass("again: up to date, the link stays")
   // one made before, with the old kind of storage (tag v1): it is left as it is
-  r = await run(["deploy", "--new-link"]); assert.equal(r.code, 0, r.out); now = workers.get("acc1/anontun"); assert.notEqual(now.secrets.RELAY_SECRET, secret); assert.ok(links().links.anontun.endsWith(now.secrets.RELAY_SECRET)); pass("--new-link")
+  r = await run(["deploy", "--new-link"]); assert.equal(r.code, 0, r.out); now = workers.get("acc1/anontun"); assert.ok(now.metadata.keep_bindings.includes("plain_text"), "and what was set in the dashboard"); assert.notEqual(now.secrets.RELAY_SECRET, secret); assert.ok(links().links.anontun.endsWith(now.secrets.RELAY_SECRET)); pass("--new-link")
   // a Worker of that name that is something else is not written over
   workers.set("acc1/shop", { secrets: {}, times: 1 }); r = await run(["deploy", "--name", "shop"]); assert.equal(r.code, 1); assert.match(r.out, /already/); assert.equal(workers.get("acc1/shop").times, 1); r = await run(["deploy", "--name", "Bad Name"]); assert.match(r.out, /a name is/); pass("another Worker is not written over")
   // several accounts: said, not guessed
