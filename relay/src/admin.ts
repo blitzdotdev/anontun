@@ -4,7 +4,7 @@
 // The page is only on a host that serves no tunnels (see worker.ts). What comes through a tunnel is someone else's page:
 // at the same address it could do here whatever the signed-in owner can.
 
-import { PAGE } from "./page"
+import { INTER, PAGE } from "./page"
 import { timingSafeEqual } from "./tunnel-do"
 import type { Env } from "./types"
 
@@ -32,9 +32,10 @@ export async function admin(req: Request, env: Env, password: string, hasPage: b
     const nonce = hex(crypto.getRandomValues(new Uint8Array(16)))
     return new Response(PAGE.replaceAll("{{nonce}}", nonce), { headers: {
       "content-type": "text/html; charset=utf-8", "cache-control": "no-store", "referrer-policy": "no-referrer", "x-content-type-options": "nosniff", "cross-origin-opener-policy": "same-origin",
-      "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; img-src data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
+      "content-security-policy": `default-src 'none'; script-src 'nonce-${nonce}'; style-src 'nonce-${nonce}'; connect-src 'self'; img-src data:; font-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`,
     } })
   }
+  if (path === "/admin/inter.woff2" && hasPage && req.method === "GET") return new Response(Uint8Array.from(atob(INTER), (c) => c.charCodeAt(0)), { headers: { "content-type": "font/woff2", "cache-control": "public, max-age=31536000, immutable" } })
   if (!path.startsWith("/admin/api")) return no("not_found", "no route", 404)
 
   const bearer = /^Bearer (.+)$/.exec(req.headers.get("authorization") ?? "")?.[1]

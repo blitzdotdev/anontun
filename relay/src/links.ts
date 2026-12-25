@@ -4,7 +4,8 @@
 import { DurableObject } from "cloudflare:workers"
 import type { Env } from "./types"
 
-export interface LinkInfo { id: string; name: string; created: number; used: number | null }
+/** n: a number of its own, which stays: the page gives it its colour. */
+export interface LinkInfo { id: string; n: number; name: string; created: number; used: number | null }
 export interface TunnelInfo { token: string; url: string; link: string; transport: string; opened: number }
 
 export class LinksDO extends DurableObject<Env> {
@@ -21,8 +22,8 @@ export class LinksDO extends DurableObject<Env> {
   add(name: string, hash: string): LinkInfo | null {
     if (this.sql.exec("SELECT 1 FROM links WHERE name = ?", name).toArray().length) return null
     const link = { id: crypto.randomUUID(), name, created: Date.now(), used: null }
-    this.sql.exec("INSERT INTO links (id, name, hash, created) VALUES (?, ?, ?, ?)", link.id, name, hash, link.created)
-    return link
+    const { n } = this.sql.exec("INSERT INTO links (id, name, hash, created) VALUES (?, ?, ?, ?) RETURNING rowid AS n", link.id, name, hash, link.created).one()
+    return { ...link, n: n as number }
   }
 
   /** The id of the link with this hash, which is used now; null: there is none. */
@@ -58,6 +59,6 @@ export class LinksDO extends DurableObject<Env> {
     const all = this.sql.exec("SELECT token, url, link, transport, opened FROM tunnels ORDER BY opened DESC").toArray() as unknown as TunnelInfo[]
     const open = await Promise.all(all.map((t) => this.env.TUNNEL.get(this.env.TUNNEL.idFromName(t.token)).isOpen().catch(() => true)))
     all.forEach((t, i) => { if (!open[i]) this.closed(t.token) })
-    return { links: this.sql.exec("SELECT id, name, created, used FROM links ORDER BY created").toArray() as unknown as LinkInfo[], tunnels: all.filter((_, i) => open[i]) }
+    return { links: this.sql.exec("SELECT id, rowid AS n, name, created, used FROM links ORDER BY created").toArray() as unknown as LinkInfo[], tunnels: all.filter((_, i) => open[i]) }
   }
 }

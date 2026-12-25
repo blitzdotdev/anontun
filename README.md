@@ -50,7 +50,7 @@ npx anontun links remove cloud sessions    # it opens nothing any more, and its 
 themselves is a 404. The tunnels are public: anyone with a tunnel's URL reaches the port behind it.
 
 On a domain of your own (below) there is a page for this too, at `https://tunnel.example.com/admin`: `npx anontun admin` says where, and shows the password
-to sign in with. (It is made with [Blueprint](https://blueprintjs.com); `relay/page/`.) Not on workers.dev: tunnels there have the relay's own address, so a page that comes through one could act as you.
+to sign in with. Not on workers.dev: tunnels there have the relay's own address, so a page that comes through one could act as you.
 
 The list is in the relay: in the SQLite storage of a Durable Object, on your account. Of a link it has the name, a hash, and when it was made and used.
 The password opens no tunnels, and a link manages nothing. If the password leaked: `npx anontun deploy --new-password`; it ends every sign-in, the links stay.
